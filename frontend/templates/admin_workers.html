@@ -37,28 +37,59 @@
   </div>
 </div>
 
-<!-- ATTENDANCE MODAL -->
+<!-- ATTENDANCE & PAYMENT STATEMENT MODAL -->
 <div id="workerAttendanceModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1.5rem;">
-  <div style="background:#fff;border-radius:var(--radius-lg);padding:2.25rem;max-width:860px;width:100%;max-height:90vh;display:flex;flex-direction:column;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem;">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:2rem;max-width:920px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 25px 50px rgba(0,0,0,0.25);">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;flex-wrap:wrap;gap:12px;">
       <div>
-        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.6rem;"><i class="bi bi-clipboard2-check text-coral me-2"></i> Attendance History</h4>
+        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.5rem;"><i class="bi bi-clipboard2-check text-coral me-2"></i> Attendance &amp; Payment Statement</h4>
         <p id="workerAttendanceMeta" style="margin:4px 0 0;font-size:13px;color:var(--ink-60);">Loading...</p>
       </div>
-      <button onclick="document.getElementById('workerAttendanceModal').style.display='none'" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
+      <div class="d-flex align-items-center gap-2">
+        <button onclick="downloadWorkerAttPdf()" class="btn-primary" style="padding:6px 14px;font-size:12px;background:#EF4623;border-color:#EF4623;display:inline-flex;align-items:center;gap:6px;">
+          <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF Statement
+        </button>
+        <button onclick="downloadWorkerAttCsv()" class="btn-secondary" style="padding:6px 14px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
+          <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+        </button>
+        <button onclick="document.getElementById('workerAttendanceModal').style.display='none'" style="background:none;border:none;font-size:1.6rem;cursor:pointer;line-height:1;color:var(--ink-60);">&times;</button>
+      </div>
     </div>
+
+    <!-- Attendance Summary Cards -->
     <div class="row g-2 mb-3">
-      <div class="col-3"><div style="background:var(--ink-02);border:1px solid var(--ink-05);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;">Total</div><div id="attStatTotal" style="font-size:18px;font-weight:700;">0</div></div></div>
+      <div class="col-3"><div style="background:var(--ink-02);border:1px solid var(--ink-05);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;">Total Days</div><div id="attStatTotal" style="font-size:18px;font-weight:700;">0</div></div></div>
       <div class="col-3"><div style="background:#EBF8F2;border:1px solid rgba(22,163,74,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#16A34A;text-transform:uppercase;">Present</div><div id="attStatPresent" style="font-size:18px;font-weight:700;color:#16A34A;">0</div></div></div>
       <div class="col-3"><div style="background:#FDF1EE;border:1px solid rgba(220,38,38,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#DC2626;text-transform:uppercase;">Absent</div><div id="attStatAbsent" style="font-size:18px;font-weight:700;color:#DC2626;">0</div></div></div>
-      <div class="col-3"><div style="background:#FEF3C7;border:1px solid rgba(217,119,6,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#D97706;text-transform:uppercase;">Half/Leave</div><div id="attStatHalf" style="font-size:18px;font-weight:700;color:#D97706;">0</div></div></div>
+      <div class="col-3"><div style="background:#FEF3C7;border:1px solid rgba(217,119,6,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#D97706;text-transform:uppercase;">Half / Leave</div><div id="attStatHalf" style="font-size:18px;font-weight:700;color:#D97706;">0</div></div></div>
     </div>
-    <div style="overflow-y:auto;flex:1;border:1px solid var(--ink-05);border-radius:var(--radius-sm);">
+
+    <!-- View Switcher Tabs -->
+    <div style="display:flex;gap:8px;border-bottom:1px solid var(--ink-10);margin-bottom:12px;">
+      <button id="btnTabAtt" onclick="switchAttModalTab('att')" style="background:none;border:none;padding:6px 14px;font-size:13px;font-weight:700;color:var(--coral);border-bottom:2px solid var(--coral);cursor:pointer;">
+        <i class="bi bi-calendar2-check me-1"></i> Attendance Log
+      </button>
+      <button id="btnTabPay" onclick="switchAttModalTab('pay')" style="background:none;border:none;padding:6px 14px;font-size:13px;font-weight:700;color:var(--ink-60);border-bottom:2px solid transparent;cursor:pointer;">
+        <i class="bi bi-cash-stack me-1"></i> Payment &amp; Payroll Status
+      </button>
+    </div>
+
+    <!-- Tab 1: Attendance Log Table -->
+    <div id="panelAttLog" style="overflow-y:auto;flex:1;border:1px solid var(--ink-05);border-radius:var(--radius-sm);">
       <table class="pg-table" style="margin:0;">
-        <thead><tr><th>Date</th><th>Status</th><th>Check In</th><th>Check Out</th><th>GPS</th></tr></thead>
+        <thead><tr><th>Date</th><th>Status</th><th>Check In</th><th>Check Out</th><th>GPS Verification</th></tr></thead>
         <tbody id="workerAttendanceTableBody"><tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Loading...</td></tr></tbody>
       </table>
     </div>
+
+    <!-- Tab 2: Payment & Payroll Table -->
+    <div id="panelPayLog" style="display:none;overflow-y:auto;flex:1;border:1px solid var(--ink-05);border-radius:var(--radius-sm);">
+      <table class="pg-table" style="margin:0;">
+        <thead><tr><th>Month / Year</th><th>Basic Salary</th><th>Deductions</th><th>Net Salary</th><th>Payment Status</th></tr></thead>
+        <tbody id="workerPayrollTableBody"><tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
     <div class="d-flex justify-content-end mt-3">
       <button onclick="document.getElementById('workerAttendanceModal').style.display='none'" class="btn-secondary" style="padding:6px 18px;">Close</button>
     </div>
@@ -293,26 +324,90 @@ function filterWorkers() {
   }, 50);
 }
 
+let currentAttendanceWorkerId = null;
+
+function switchAttModalTab(tab) {
+  const panelAtt = document.getElementById('panelAttLog');
+  const panelPay = document.getElementById('panelPayLog');
+  const btnAtt = document.getElementById('btnTabAtt');
+  const btnPay = document.getElementById('btnTabPay');
+
+  if (tab === 'att') {
+    panelAtt.style.display = 'block';
+    panelPay.style.display = 'none';
+    btnAtt.style.color = 'var(--coral)';
+    btnAtt.style.borderBottom = '2px solid var(--coral)';
+    btnPay.style.color = 'var(--ink-60)';
+    btnPay.style.borderBottom = '2px solid transparent';
+  } else {
+    panelAtt.style.display = 'none';
+    panelPay.style.display = 'block';
+    btnPay.style.color = 'var(--coral)';
+    btnPay.style.borderBottom = '2px solid var(--coral)';
+    btnAtt.style.color = 'var(--ink-60)';
+    btnAtt.style.borderBottom = '2px solid transparent';
+  }
+}
+
+function downloadWorkerAttPdf() {
+  if (!currentAttendanceWorkerId) return;
+  const token = localStorage.getItem('token') || '';
+  window.open(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/pdf?token=${token}`, '_blank');
+}
+
+function downloadWorkerAttCsv() {
+  if (!currentAttendanceWorkerId) return;
+  const token = localStorage.getItem('token') || '';
+  window.open(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/csv?token=${token}`, '_blank');
+}
+
 async function openWorkerAttendance(workerId) {
+  currentAttendanceWorkerId = workerId;
+  switchAttModalTab('att');
   const modal = document.getElementById('workerAttendanceModal');
   modal.style.display = 'flex';
-  document.getElementById('workerAttendanceMeta').innerHTML = 'Loading...';
+  document.getElementById('workerAttendanceMeta').innerHTML = 'Loading worker statement...';
   document.getElementById('workerAttendanceTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Fetching records...</td></tr>';
+  document.getElementById('workerPayrollTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Fetching payroll records...</td></tr>';
+
   const res = await apiGet(`/api/v1/admin/workers/${workerId}/attendance`);
   if (!res) return;
   const w = res.worker;
-  document.getElementById('workerAttendanceMeta').innerHTML = `Worker: <strong>${escapeHtml(w.full_name)}</strong> &nbsp;|&nbsp; ID: <code>${escapeHtml(w.worker_id_str)}</code> &nbsp;|&nbsp; Company: <strong>${escapeHtml(w.company)}</strong>`;
+  document.getElementById('workerAttendanceMeta').innerHTML = `Worker: <strong>${escapeHtml(w.full_name)}</strong> &nbsp;|&nbsp; ID: <code>${escapeHtml(w.worker_id_str)}</code> &nbsp;|&nbsp; Client: <strong>${escapeHtml(w.company)}</strong> &nbsp;|&nbsp; Role: <strong>${escapeHtml(w.job_role)}</strong>`;
   document.getElementById('attStatTotal').textContent = res.total_days;
   document.getElementById('attStatPresent').textContent = res.summary.PRESENT||0;
   document.getElementById('attStatAbsent').textContent = res.summary.ABSENT||0;
   document.getElementById('attStatHalf').textContent = (res.summary.HALF_DAY||0)+(res.summary.LEAVE||0);
+
+  // Render Attendance Table
   const tbody = document.getElementById('workerAttendanceTableBody');
-  if (!res.records.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No records found.</td></tr>'; return; }
-  tbody.innerHTML = res.records.map(r => {
-    const sc = {'PRESENT':'background:#EBF8F2;color:#16A34A;','ABSENT':'background:#FDF1EE;color:#DC2626;','HALF_DAY':'background:#FEF3C7;color:#D97706;','LEAVE':'background:#F3F4F6;color:#6B7280;'}[r.status]||'';
-    const gpsHtml = (r.latitude&&r.longitude) ? `<a href="https://www.google.com/maps?q=${r.latitude},${r.longitude}" target="_blank" style="color:var(--coral);font-weight:600;text-decoration:none;font-size:12px;"><i class="bi bi-geo-alt-fill"></i> ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</a>${r.location_address?`<div style="font-size:11px;color:var(--ink-60);">${escapeHtml(r.location_address)}</div>`:''}` : '<span style="color:var(--ink-40);font-size:12px;">No GPS</span>';
-    return `<tr><td style="font-weight:600;">${r.date}</td><td><span class="status-pill" style="${sc}">${r.status}</span></td><td style="font-size:13px;">${r.check_in?r.check_in.substring(0,5):'—'}</td><td style="font-size:13px;">${r.check_out?r.check_out.substring(0,5):'—'}</td><td>${gpsHtml}</td></tr>`;
-  }).join('');
+  if (!res.records.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No attendance logs recorded yet.</td></tr>';
+  } else {
+    tbody.innerHTML = res.records.map(r => {
+      const sc = {'PRESENT':'background:#EBF8F2;color:#16A34A;','ABSENT':'background:#FDF1EE;color:#DC2626;','HALF_DAY':'background:#FEF3C7;color:#D97706;','LEAVE':'background:#F3F4F6;color:#6B7280;'}[r.status]||'';
+      const gpsHtml = (r.latitude&&r.longitude) ? `<a href="https://www.google.com/maps?q=${r.latitude},${r.longitude}" target="_blank" style="color:var(--coral);font-weight:600;text-decoration:none;font-size:12px;"><i class="bi bi-geo-alt-fill"></i> ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</a>${r.location_address?`<div style="font-size:11px;color:var(--ink-60);">${escapeHtml(r.location_address)}</div>`:''}` : '<span style="color:var(--ink-40);font-size:12px;">No GPS</span>';
+      return `<tr><td style="font-weight:600;">${r.date}</td><td><span class="status-pill" style="${sc}">${r.status}</span></td><td style="font-size:13px;">${r.check_in?r.check_in.substring(0,5):'—'}</td><td style="font-size:13px;">${r.check_out?r.check_out.substring(0,5):'—'}</td><td>${gpsHtml}</td></tr>`;
+    }).join('');
+  }
+
+  // Render Payroll Table
+  const payTbody = document.getElementById('workerPayrollTableBody');
+  if (!res.payrolls || !res.payrolls.length) {
+    payTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No processed payroll disbursements found.</td></tr>';
+  } else {
+    payTbody.innerHTML = res.payrolls.map(p => {
+      const isPaid = (p.status||'PAID').toUpperCase() === 'PAID';
+      const stPill = isPaid ? '<span class="status-pill" style="background:#EBF8F2;color:#16A34A;"><i class="bi bi-check-circle me-1"></i>PAID</span>' : '<span class="status-pill" style="background:#FEF3C7;color:#D97706;"><i class="bi bi-clock me-1"></i>PENDING</span>';
+      return `<tr>
+        <td style="font-weight:600;">${escapeHtml(p.month)} ${p.year}</td>
+        <td>₹${p.basic_salary.toLocaleString()}</td>
+        <td>₹${p.deductions.toLocaleString()}</td>
+        <td style="font-weight:700;color:var(--ink);">₹${p.net_salary.toLocaleString()}</td>
+        <td>${stPill}</td>
+      </tr>`;
+    }).join('');
+  }
 }
 
 function openPayroll(workerId) {

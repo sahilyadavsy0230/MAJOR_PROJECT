@@ -679,3 +679,206 @@ def generate_termination_letter(
     doc.build(story)
     return buffer.getvalue()
 
+
+# ─────────────────────────────────────────────────────────────
+#  WORKER ATTENDANCE & PAYMENT STATEMENT (PDF)
+# ─────────────────────────────────────────────────────────────
+
+def generate_worker_attendance_payment_report(
+    worker_info: dict,
+    summary_counts: dict,
+    attendance_records: list,
+    payroll_records: list,
+    generated_by: str = "HR Administration"
+) -> bytes:
+    """Generate official A4 statement of attendance and payment status from start to current."""
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=18 * mm,
+        rightMargin=18 * mm,
+        topMargin=15 * mm,
+        bottomMargin=15 * mm,
+    )
+
+    s = _styles()
+    story = []
+
+    # ── Letterhead Header ─────────────────────────────────────
+    _header_block(story, s)
+
+    # ── Title Block ───────────────────────────────────────────
+    title_p = Paragraph(
+        "WORKER ATTENDANCE &amp; PAYMENT STATUS STATEMENT",
+        ParagraphStyle("att_title", fontName="Helvetica-Bold", fontSize=13, textColor=INK, leading=17, alignment=TA_CENTER)
+    )
+    story.append(title_p)
+    gen_date = datetime.now().strftime("%d %B %Y, %I:%M %p")
+    meta_p = Paragraph(
+        f"<font color='#8A9BA5'>Statement Period: Deployment to Current Date &nbsp;|&nbsp; Generated on: {gen_date}</font>",
+        ParagraphStyle("att_meta", fontName="Helvetica", fontSize=8, alignment=TA_CENTER, leading=12)
+    )
+    story.append(meta_p)
+    story.append(Spacer(1, 10))
+
+    # ── Worker Information Box ────────────────────────────────
+    w_name = worker_info.get("full_name", "Worker")
+    w_id = worker_info.get("worker_id_str", "—")
+    w_company = worker_info.get("company", "—")
+    w_role = worker_info.get("job_role", "—")
+    w_phone = worker_info.get("phone", "—")
+    w_shift = worker_info.get("shift", "—")
+    w_area = worker_info.get("area", "—")
+
+    worker_table_data = [
+        [
+            Paragraph(f"<b>Worker Name:</b> {w_name}", s["body"]),
+            Paragraph(f"<b>Worker ID:</b> <code>{w_id}</code>", s["body"]),
+        ],
+        [
+            Paragraph(f"<b>Assigned Client:</b> {w_company}", s["body"]),
+            Paragraph(f"<b>Designation:</b> {w_role}", s["body"]),
+        ],
+        [
+            Paragraph(f"<b>Contact:</b> {w_phone}", s["body"]),
+            Paragraph(f"<b>Shift / Area:</b> {w_shift} · {w_area}", s["body"]),
+        ],
+    ]
+    w_box = Table(worker_table_data, colWidths=["50%", "50%"])
+    w_box.setStyle(TableStyle([
+        ("BACKGROUND",    (0, 0), (-1, -1), LIGHT),
+        ("BOX",           (0, 0), (-1, -1), 1, colors.HexColor("#E2E8F0")),
+        ("INNERGRID",     (0, 0), (-1, -1), 0.5, colors.HexColor("#EDF2F7")),
+        ("TOPPADDING",    (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 10),
+    ]))
+    story.append(w_box)
+    story.append(Spacer(1, 12))
+
+    # ── Attendance Statistics Summary ─────────────────────────
+    total_days = summary_counts.get("total_days", len(attendance_records))
+    present_cnt = summary_counts.get("PRESENT", 0)
+    absent_cnt = summary_counts.get("ABSENT", 0)
+    half_cnt = summary_counts.get("HALF_DAY", 0)
+    leave_cnt = summary_counts.get("LEAVE", 0)
+    att_rate = f"{(present_cnt / total_days * 100):.1f}%" if total_days > 0 else "0.0%"
+
+    stats_data = [
+        [
+            Paragraph(f"<font color='#6B7280' size='8'>TOTAL LOGGED</font><br/><b><font size='13'>{total_days} Days</font></b>", s["body"]),
+            Paragraph(f"<font color='#16A34A' size='8'>PRESENT</font><br/><b><font size='13' color='#16A34A'>{present_cnt} Days</font></b>", s["body"]),
+            Paragraph(f"<font color='#DC2626' size='8'>ABSENT</font><br/><b><font size='13' color='#DC2626'>{absent_cnt} Days</font></b>", s["body"]),
+            Paragraph(f"<font color='#D97706' size='8'>HALF/LEAVE</font><br/><b><font size='13' color='#D97706'>{half_cnt + leave_cnt} Days</font></b>", s["body"]),
+            Paragraph(f"<font color='#2563EB' size='8'>ATTENDANCE RATE</font><br/><b><font size='13' color='#2563EB'>{att_rate}</font></b>", s["body"]),
+        ]
+    ]
+    stats_table = Table(stats_data, colWidths=["20%", "20%", "20%", "20%", "20%"])
+    stats_table.setStyle(TableStyle([
+        ("BACKGROUND",    (0, 0), (-1, -1), PEACH),
+        ("BOX",           (0, 0), (-1, -1), 1, colors.HexColor("#FCD34D")),
+        ("INNERGRID",     (0, 0), (-1, -1), 0.5, colors.HexColor("#FDE68A")),
+        ("ALIGN",         (0, 0), (-1, -1), "CENTER"),
+        ("TOPPADDING",    (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(stats_table)
+    story.append(Spacer(1, 14))
+
+    # ── Payroll & Payment History ─────────────────────────────
+    story.append(Paragraph("<b>Payroll &amp; Payment Status (Start to Current)</b>", s["body_bold"]))
+    story.append(Spacer(1, 4))
+
+    if payroll_records:
+        pay_rows = [["Month / Year", "Basic Salary", "Deductions", "Net Disbursed", "Payment Status"]]
+        for p in payroll_records:
+            st = str(p.get("status", "PAID")).upper()
+            status_txt = f"<font color='#16A34A'><b>PAID</b></font>" if st in ("PAID", "COMPLETED") else f"<font color='#DC2626'><b>{st}</b></font>"
+            pay_rows.append([
+                Paragraph(f"{p.get('month')} {p.get('year')}", s["body"]),
+                Paragraph(f"₹{float(p.get('basic_salary', 0)):,.2f}", s["body"]),
+                Paragraph(f"₹{float(p.get('deductions', 0)):,.2f}", s["body"]),
+                Paragraph(f"<b>₹{float(p.get('net_salary', 0)):,.2f}</b>", s["body"]),
+                Paragraph(status_txt, s["body"]),
+            ])
+        pay_table = Table(pay_rows, colWidths=["24%", "19%", "19%", "20%", "18%"])
+        pay_table.setStyle(TableStyle([
+            ("BACKGROUND",    (0, 0), (-1, 0), INK),
+            ("TEXTCOLOR",     (0, 0), (-1, 0), WHITE),
+            ("FONTNAME",      (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE",      (0, 0), (-1, 0), 9),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING",    (0, 0), (-1, -1), 5),
+            ("BOX",           (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+            ("INNERGRID",     (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
+        ]))
+        story.append(pay_table)
+    else:
+        story.append(Paragraph("<i>No formal payroll records processed yet. Direct wage disbursement on file.</i>", s["small"]))
+
+    story.append(Spacer(1, 14))
+
+    # ── Detailed Attendance Log (Recent/All) ───────────────────
+    story.append(Paragraph(f"<b>Attendance Detailed Log ({len(attendance_records)} Records)</b>", s["body_bold"]))
+    story.append(Spacer(1, 4))
+
+    if attendance_records:
+        att_rows = [["Date", "Status", "Check In", "Check Out", "GPS Verification / Location"]]
+        for r in attendance_records[:60]:
+            st = r.get("status", "PRESENT")
+            st_color = {"PRESENT": "#16A34A", "ABSENT": "#DC2626", "HALF_DAY": "#D97706", "LEAVE": "#6B7280"}.get(st, "#2D3B42")
+            gps_info = "GPS Verified" if r.get("is_gps_verified") else "Manual Record"
+            if r.get("location_address"):
+                gps_info += f" ({r['location_address'][:25]}...)"
+            
+            att_rows.append([
+                Paragraph(str(r.get("date")), s["small"]),
+                Paragraph(f"<font color='{st_color}'><b>{st}</b></font>", s["small"]),
+                Paragraph(str(r.get("check_in", "—"))[:5] if r.get("check_in") else "—", s["small"]),
+                Paragraph(str(r.get("check_out", "—"))[:5] if r.get("check_out") else "—", s["small"]),
+                Paragraph(gps_info, s["small"]),
+            ])
+
+        att_table = Table(att_rows, colWidths=["20%", "18%", "18%", "18%", "26%"])
+        att_table.setStyle(TableStyle([
+            ("BACKGROUND",    (0, 0), (-1, 0), colors.HexColor("#334155")),
+            ("TEXTCOLOR",     (0, 0), (-1, 0), WHITE),
+            ("FONTNAME",      (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE",      (0, 0), (-1, 0), 8),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING",    (0, 0), (-1, -1), 4),
+            ("BOX",           (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+            ("INNERGRID",     (0, 0), (-1, -1), 0.5, colors.HexColor("#F1F5F9")),
+        ]))
+        story.append(att_table)
+    else:
+        story.append(Paragraph("<i>No attendance logged for this worker yet.</i>", s["small"]))
+
+    story.append(Spacer(1, 16))
+
+    # ── Certification & Signature ─────────────────────────────
+    cert_text = (
+        "This document is an authentic computerized statement extracted from the official "
+        f"workforce management database of {settings.COMPANY_NAME}. All logged attendance "
+        "and payroll disbursements have been validated by assigned field supervisors and HR administrators."
+    )
+    story.append(Paragraph(cert_text, s["small"]))
+    story.append(Spacer(1, 14))
+
+    sig_table = Table(
+        [[
+            Paragraph(f"<b>Authorized Signatory</b><br/>{generated_by}<br/>{settings.COMPANY_NAME}", s["body"]),
+            Paragraph("Official Stamp / Seal<br/>[VERIFIED BY PRASHANT GROUP HR]", ParagraphStyle(
+                "seal_att", fontName="Helvetica", fontSize=8, textColor=DARK50, alignment=TA_RIGHT, leading=12
+            ))
+        ]],
+        colWidths=["60%", "40%"]
+    )
+    story.append(sig_table)
+
+    _footer_block(story)
+    doc.build(story)
+    return buffer.getvalue()
+

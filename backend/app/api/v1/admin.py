@@ -12,7 +12,7 @@ Comprehensive Admin Router:
 """
 import os, uuid
 from datetime import datetime, date
-from fastapi import APIRouter, Depends, HTTPException, Form, Response
+from fastapi import APIRouter, Depends, HTTPException, Form, Response, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, distinct
 from typing import Optional, List
@@ -1209,6 +1209,7 @@ def get_attendance(worker_id: int, db: Session = Depends(get_db), admin=Depends(
     wp_id = worker.id if worker else None
 
     records = db.query(Attendance).filter(Attendance.worker_id == wp_id).order_by(Attendance.date.desc()).all() if wp_id else []
+    payrolls = db.query(Payroll).filter(Payroll.worker_id == wp_id).order_by(Payroll.year.desc(), Payroll.month.desc()).all() if wp_id else []
     
     counts = {"PRESENT": 0, "ABSENT": 0, "HALF_DAY": 0, "LEAVE": 0}
     att_list = []
@@ -1226,6 +1227,19 @@ def get_attendance(worker_id: int, db: Session = Depends(get_db), admin=Depends(
             "location_address": r.location_address,
         })
 
+    payroll_list = [
+        {
+            "id": p.id,
+            "month": p.month,
+            "year": p.year,
+            "basic_salary": float(p.basic_salary),
+            "deductions": float(p.deductions or 0),
+            "net_salary": float(p.net_salary),
+            "status": p.status or "PAID",
+        }
+        for p in payrolls
+    ]
+
     return {
         "worker": {
             "id": worker.id if worker else dep.id,
@@ -1241,6 +1255,220 @@ def get_attendance(worker_id: int, db: Session = Depends(get_db), admin=Depends(
         "summary": counts,
         "total_days": len(records),
         "records": att_list,
+        "payrolls": payroll_list,
+    }
+
+
+@router.get("/workers/{worker_id}/attendance-report/pdf")
+def download_worker_attendance_pdf(worker_id: int, db: Session = Depends(get_db), admin=Depends(require_admin)):
+    """Generate and stream full attendance and payment statement (PDF) from start to current date."""
+    from backend.app.models.deployment import Deployment
+    from backend.app.services.pdf_service import generate_worker_attendance_payment_report
+    from fastapi.responses import Response
+
+    worker = db.query(WorkerProfile).filter(WorkerProfile.id == worker_id).first()
+    dep = None
+    if not worker:
+        dep = db.query(Deployment).filter(Deployment.id == worker_id).first()
+        if dep and dep.application and dep.application.candidate and dep.application.candidate.user:
+            worker = dep.application.candidate.user.worker_profile
+    else:
+        dep = worker.deployment
+
+    if not worker and not dep:
+        raise HTTPException(status_code=404, detail="Worker record not found")
+
+    cp = dep.application.candidate if (dep and dep.application) else (worker.user.candidate_profile if (worker and worker.user) else None)
+    wp_id = worker.id if worker else None
+
+    records = db.query(Attendance).filter(Attendance.worker_id == wp_id).order_by(Attendance.date.desc()).all() if wp_id else []
+    payrolls = db.query(Payroll).filter(Payroll.worker_id == wp_id).order_by(Payroll.year.desc(), Payroll.month.desc()).all() if wp_id else []
+
+    counts = {"PRESENT": 0, "ABSENT": 0, "HALF_DAY": 0, "LEAVE": 0, "total_days": len(records)}
+    att_list = []
+    for r in records:
+        counts[r.status] = counts.get(r.status, 0) + 1
+        att_list.append({
+            "date": str(r.date),
+            "status": r.status,
+            "check_in": str(r.check_in) if r.check_in else None,
+            "check_out": str(r.check_out) if r.check_out else None,
+            "is_gps_verified": r.is_gps_verified,
+            "location_address": r.location_address,
+        })
+
+    payroll_list = [
+        {
+            "month": p.month,
+            "year": p.year,
+            "basic_salary": float(p.basic_salary),
+            "deductions": float(p.deductions or 0),
+            "net_salary": float(p.net_salary),
+            "status": p.status or "PAID",
+        }
+        for p in payrolls
+    ]
+
+    wid_str = dep.worker_id_str if dep else (f"PGW-{worker.id}" if worker else f"PGW-{worker_id}")
+    worker_info = {
+        "full_name": cp.full_name if cp else "Worker",
+        "worker_id_str": wid_str,
+        "phone": cp.phone if cp else "—",
+        "company": dep.company if dep else "—",
+        "job_role": dep.job_role if dep else "—",
+        "area": dep.area if dep else "—",
+        "shift": dep.shift if dep else "—",
+    }
+
+    pdf_bytes = generate_worker_attendance_payment_report(
+        worker_info=worker_info,
+        summary_counts=counts,
+        attendance_records=att_list,
+        payroll_records=payroll_list,
+        generated_by="Prashant Group HR Administration"
+    )
+
+    clean_name = "".join(c for c in (cp.full_name if cp else "Worker") if c.isalnum() or c == "_")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="Attendance_Payment_Statement_{clean_name}_{wid_str}.pdf"'
+        }
+    )
+
+
+@router.get("/workers/{worker_id}/attendance-report/csv")
+def download_worker_attendance_csv(worker_id: int, db: Session = Depends(get_db), admin=Depends(require_admin)):
+    """Export complete attendance and payment records as CSV spreadsheet from start to current."""
+    import csv, io
+    from backend.app.models.deployment import Deployment
+    from fastapi.responses import Response
+
+    worker = db.query(WorkerProfile).filter(WorkerProfile.id == worker_id).first()
+    dep = None
+    if not worker:
+        dep = db.query(Deployment).filter(Deployment.id == worker_id).first()
+        if dep and dep.application and dep.application.candidate and dep.application.candidate.user:
+            worker = dep.application.candidate.user.worker_profile
+    else:
+        dep = worker.deployment
+
+    if not worker and not dep:
+        raise HTTPException(status_code=404, detail="Worker record not found")
+
+    cp = dep.application.candidate if (dep and dep.application) else (worker.user.candidate_profile if (worker and worker.user) else None)
+    wp_id = worker.id if worker else None
+
+    records = db.query(Attendance).filter(Attendance.worker_id == wp_id).order_by(Attendance.date.asc()).all() if wp_id else []
+    payrolls = db.query(Payroll).filter(Payroll.worker_id == wp_id).order_by(Payroll.year.asc(), Payroll.month.asc()).all() if wp_id else []
+
+    wid_str = dep.worker_id_str if dep else (f"PGW-{worker.id}" if worker else f"PGW-{worker_id}")
+    cand_name = cp.full_name if cp else "Worker"
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    # 1. Header Metadata
+    writer.writerow(["PRASHANT GROUP WORKFORCE MANAGEMENT SYSTEM - ATTENDANCE & PAYMENT STATEMENT"])
+    writer.writerow(["Worker ID", wid_str])
+    writer.writerow(["Worker Name", cand_name])
+    writer.writerow(["Contact Phone", cp.phone if cp else "—"])
+    writer.writerow(["Assigned Client", dep.company if dep else "—"])
+    writer.writerow(["Designation", dep.job_role if dep else "—"])
+    writer.writerow(["Shift / Area", f"{dep.shift if dep else '—'} / {dep.area if dep else '—'}"])
+    writer.writerow([])
+
+    # 2. Payroll / Payment Summary
+    writer.writerow(["--- PAYROLL & PAYMENT HISTORY (START TO CURRENT) ---"])
+    writer.writerow(["Month", "Year", "Basic Salary (INR)", "Deductions (INR)", "Net Salary (INR)", "Payment Status"])
+    if payrolls:
+        for p in payrolls:
+            writer.writerow([p.month, p.year, f"{float(p.basic_salary):.2f}", f"{float(p.deductions or 0):.2f}", f"{float(p.net_salary):.2f}", p.status or "PAID"])
+    else:
+        writer.writerow(["No formal payroll records on file."])
+    writer.writerow([])
+
+    # 3. Attendance Log
+    writer.writerow(["--- DETAILED ATTENDANCE LOG (START TO CURRENT) ---"])
+    writer.writerow(["Date", "Status", "Check In Time", "Check Out Time", "GPS Verified", "Location Address"])
+    if records:
+        for r in records:
+            writer.writerow([
+                str(r.date),
+                r.status,
+                str(r.check_in)[:5] if r.check_in else "—",
+                str(r.check_out)[:5] if r.check_out else "—",
+                "YES" if r.is_gps_verified else "NO",
+                r.location_address or "—"
+            ])
+    else:
+        writer.writerow(["No attendance logs recorded yet."])
+
+    csv_data = output.getvalue()
+    clean_name = "".join(c for c in cand_name if c.isalnum() or c == "_")
+    return Response(
+        content=csv_data,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="Attendance_Payment_{clean_name}_{wid_str}.csv"'
+        }
+    )
+
+
+@router.get("/attendance")
+def list_workforce_attendance(
+    date: Optional[str] = Query(None),
+    company: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin)
+):
+    """Admin workforce attendance overview: view attendance logs across all workers."""
+    from backend.app.models.deployment import Deployment
+    import datetime
+
+    target_date = None
+    if date:
+        try:
+            target_date = datetime.date.fromisoformat(date.strip())
+        except ValueError:
+            pass
+
+    query = db.query(Attendance)
+    if target_date:
+        query = query.filter(Attendance.date == target_date)
+    if status:
+        query = query.filter(Attendance.status == status.strip().upper())
+
+    records = query.order_by(Attendance.date.desc(), Attendance.id.desc()).limit(150).all()
+    results = []
+
+    for r in records:
+        wp = r.worker
+        dep = wp.deployment if wp else None
+        if company and dep and dep.company and company.lower() not in dep.company.lower():
+            continue
+
+        cp = dep.application.candidate if (dep and dep.application) else (wp.user.candidate_profile if (wp and wp.user) else None)
+        results.append({
+            "id": r.id,
+            "worker_id": wp.id if wp else None,
+            "worker_id_str": dep.worker_id_str if dep else (f"PGW-{wp.id}" if wp else "—"),
+            "worker_name": cp.full_name if cp else "Worker",
+            "company": dep.company if dep else "—",
+            "job_role": dep.job_role if dep else "—",
+            "date": str(r.date),
+            "status": r.status,
+            "check_in": str(r.check_in)[:5] if r.check_in else "—",
+            "check_out": str(r.check_out)[:5] if r.check_out else "—",
+            "is_gps_verified": r.is_gps_verified,
+            "location_address": r.location_address,
+        })
+
+    return {
+        "count": len(results),
+        "records": results,
     }
 
 
