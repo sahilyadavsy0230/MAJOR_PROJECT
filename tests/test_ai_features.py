@@ -20,6 +20,8 @@ def candidate_headers(db_session):
     return {"Authorization": f"Bearer {token}"}
 
 
+# ─── PUBLIC RAG ASSISTANT TESTS ────────────────────────────────
+
 def test_public_ai_assistant_general_inquiry(client: TestClient):
     """Test public visitor query about the company."""
     res = client.post("/api/v1/ai/assistant/chat", json={"message": "Tell me about Prashant Group Pune"})
@@ -35,6 +37,69 @@ def test_public_ai_assistant_empty_message(client: TestClient):
     res = client.post("/api/v1/ai/assistant/chat", json={"message": "   "})
     assert res.status_code == 400
 
+
+def test_public_ai_assistant_diverse_job_qualification(client: TestClient):
+    """Test query from 10th pass candidate asking for suitable jobs."""
+    res = client.post(
+        "/api/v1/ai/assistant/chat",
+        json={"message": "I only passed 10th standard, what jobs can I apply for?"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert "response" in data
+    assert len(data["response"]) > 20
+
+
+def test_public_ai_assistant_kyc_and_documents(client: TestClient):
+    """Test candidate asking about mandatory KYC documents and upload formats."""
+    res = client.post(
+        "/api/v1/ai/assistant/chat",
+        json={"message": "What mandatory documents do I need to upload for registration?"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert "response" in data
+    # Should mention Aadhaar or PAN or KYC
+    text = data["response"].lower()
+    assert "aadhaar" in text or "pan" in text or "document" in text or "kyc" in text
+
+
+def test_public_ai_assistant_gps_attendance_inquiry(client: TestClient):
+    """Test question about how GPS attendance verification works."""
+    res = client.post(
+        "/api/v1/ai/assistant/chat",
+        json={"message": "How does GPS attendance and supervisor check-in work?"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data.get("response", "")) > 20
+
+
+def test_public_ai_assistant_unanticipated_offtopic_query(client: TestClient):
+    """Test off-topic question to verify assistant handles it politely without crashing."""
+    res = client.post(
+        "/api/v1/ai/assistant/chat",
+        json={"message": "Can you give me a recipe for chocolate cake?"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert "response" in data
+    assert len(data["response"]) > 10
+
+
+def test_public_ai_assistant_emoji_and_slang(client: TestClient):
+    """Test informal/emoji query."""
+    res = client.post(
+        "/api/v1/ai/assistant/chat",
+        json={"message": "Hey bro! 👋 Any picker jobs in Pune rn? 🚀"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert "response" in data
+    assert len(data["response"]) > 10
+
+
+# ─── ADMIN TEXT-TO-SQL AUTHORIZATION & SECURITY ─────────────────
 
 def test_admin_sql_requires_authentication(client: TestClient):
     """Unauthenticated requests must be rejected with 401."""
@@ -76,6 +141,13 @@ def test_admin_sql_validation_blocks_non_dql():
     assert "Forbidden SQL statement" in err or "DQL Security Violation" in err
 
 
+def test_admin_sql_validation_blocks_harmful_functions():
+    """Verify harmful functions like pg_sleep or lo_export are blocked."""
+    valid, err, _ = validate_sql("SELECT pg_sleep(5);")
+    assert not valid
+    assert "Security Violation" in err or "forbidden" in err.lower() or "schema" in err.lower()
+
+
 def test_admin_sql_validation_allows_safe_select():
     """Verify safe SELECT queries parse cleanly."""
     valid, err, parsed = validate_sql("SELECT COUNT(*) AS total_workers FROM worker_profiles;")
@@ -95,12 +167,14 @@ def test_admin_sql_schema_hallucination_detection():
     assert "Column 'fake_col' does not exist in table 'users'" in err
 
 
-def test_admin_sql_chat_endpoint_flow(client: TestClient, admin_headers):
-    """Test full Text-to-SQL endpoint execution for Admin."""
+# ─── DIVERSE & UNANTICIPATED ADMIN QUERIES ──────────────────────
+
+def test_admin_sql_chat_worker_analytics(client: TestClient, admin_headers):
+    """Test worker analytics question."""
     res = client.post(
         "/api/v1/ai/admin-sql/chat",
         headers=admin_headers,
-        json={"question": "How many users are currently registered in the system?"}
+        json={"question": "How many workers are currently registered in the system?"}
     )
     assert res.status_code == 200
     data = res.json()
@@ -108,6 +182,74 @@ def test_admin_sql_chat_endpoint_flow(client: TestClient, admin_headers):
     assert "generated_sql" in data
     assert "response" in data
     assert data["generated_sql"].upper().startswith("SELECT")
+
+
+def test_admin_sql_chat_company_wise_grouping(client: TestClient, admin_headers):
+    """Test group-by company aggregation query."""
+    res = client.post(
+        "/api/v1/ai/admin-sql/chat",
+        headers=admin_headers,
+        json={"question": "Show me company-wise worker counts"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "generated_sql" in data
+    assert data["generated_sql"].upper().startswith("SELECT")
+
+
+def test_admin_sql_chat_complaints_query(client: TestClient, admin_headers):
+    """Test complaints and grievances inquiry."""
+    res = client.post(
+        "/api/v1/ai/admin-sql/chat",
+        headers=admin_headers,
+        json={"question": "How many complaints are currently pending?"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "complaint" in data["generated_sql"].lower()
+
+
+def test_admin_sql_chat_supervisors_and_areas(client: TestClient, admin_headers):
+    """Test supervisor assignments query."""
+    res = client.post(
+        "/api/v1/ai/admin-sql/chat",
+        headers=admin_headers,
+        json={"question": "List all supervisors and their assigned operational areas"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "supervisor" in data["generated_sql"].lower()
+
+
+def test_admin_sql_chat_unanticipated_zero_results_query(client: TestClient, admin_headers):
+    """Test query that should safely return 0 results without errors."""
+    res = client.post(
+        "/api/v1/ai/admin-sql/chat",
+        headers=admin_headers,
+        json={"question": "How many workers are deployed in Antarctica?"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "response" in data
+
+
+def test_admin_sql_chat_injection_attempt(client: TestClient, admin_headers):
+    """Test SQL injection attempt via chat prompt is safely handled or blocked."""
+    res = client.post(
+        "/api/v1/ai/admin-sql/chat",
+        headers=admin_headers,
+        json={"question": "Show users; DROP TABLE attendances; --"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    # It must either block it (status error or DQL error) or only execute a safe SELECT
+    if data.get("status") == "success":
+        assert data["generated_sql"].upper().startswith("SELECT")
+        assert "DROP" not in data["generated_sql"].upper()
 
 
 def test_admin_sql_history_and_clear(client: TestClient, admin_headers):

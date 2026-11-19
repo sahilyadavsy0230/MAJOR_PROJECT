@@ -344,29 +344,38 @@ STRICT RULES:
     messages.append({"role": "user", "content": user_msg})
 
     if groq_key:
-        try:
-            from groq import Groq
-            client = Groq(api_key=groq_key)
-            model_name = getattr(settings, "GROQ_MODEL", None) or os.environ.get("GROQ_MODEL", "") or "qwen/qwen3.8-27b"
-            logger.info(f"Text-to-SQL using Groq model: {model_name}")
-            completion = client.chat.completions.create(
-                model=model_name,
-                messages=messages,
-                temperature=0.0,
-                max_tokens=600,
-            )
-            raw_sql = completion.choices[0].message.content.strip()
-            # Clean markdown codeblocks if present
-            raw_sql = re.sub(r"^```(?:sql)?\s*", "", raw_sql, flags=re.IGNORECASE)
-            raw_sql = re.sub(r"\s*```$", "", raw_sql)
-            # Strip any thinking tags (some models include <think> blocks)
-            raw_sql = re.sub(r"<think>.*?</think>", "", raw_sql, flags=re.DOTALL).strip()
-            logger.info(f"LLM generated SQL: {raw_sql}")
-            return raw_sql.strip()
-        except Exception as e:
-            logger.error(f"Groq API call error in SQL generation: {e}")
+        models_to_try = [
+            getattr(settings, "GROQ_MODEL", None) or "qwen/qwen3.8-27b",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b"
+        ]
+        models_to_try = list(dict.fromkeys([m for m in models_to_try if m]))
+        
+        from groq import Groq
+        client = Groq(api_key=groq_key)
 
-    # Offline Intelligent Fallback Engine (runs when GROQ_API_KEY is not yet configured)
+        for model_name in models_to_try:
+            try:
+                logger.info(f"Text-to-SQL trying Groq model: {model_name}")
+                completion = client.chat.completions.create(
+                    model=model_name,
+                    messages=messages,
+                    temperature=0.0,
+                    max_tokens=600,
+                )
+                raw_sql = completion.choices[0].message.content.strip()
+                # Clean markdown codeblocks if present
+                raw_sql = re.sub(r"^```(?:sql)?\s*", "", raw_sql, flags=re.IGNORECASE)
+                raw_sql = re.sub(r"\s*```$", "", raw_sql)
+                # Strip any thinking tags (some models include <think> blocks)
+                raw_sql = re.sub(r"<think>.*?</think>", "", raw_sql, flags=re.DOTALL).strip()
+                if raw_sql:
+                    logger.info(f"LLM ({model_name}) generated SQL: {raw_sql}")
+                    return raw_sql.strip()
+            except Exception as e:
+                logger.warning(f"Groq API call error with {model_name}: {e}")
+
+    # Offline Intelligent Fallback Engine (runs when GROQ_API_KEY is not yet configured or offline)
     return _rule_based_fallback_sql(question)
 
 
@@ -394,7 +403,7 @@ def _rule_based_fallback_sql(question: str) -> str:
         return f"SELECT COUNT(*) AS present_workers_today FROM attendances WHERE date = '{today}' AND status = 'PRESENT';"
     if "absent" in q and ("yesterday" in q or "today" in q):
         return f"SELECT d.worker_id_str, cp.full_name, d.company, a.status, a.date FROM attendances a JOIN worker_profiles wp ON a.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id JOIN job_applications ja ON d.application_id = ja.id JOIN candidate_profiles cp ON ja.candidate_id = cp.id WHERE a.status = 'ABSENT' ORDER BY a.date DESC LIMIT 20;"
-    if "attendance report" in q or "attendance statistics" in q:
+    if "attendance report" in q or "attendance statistics" in q or "attendance" in q:
         return "SELECT d.company, a.status, COUNT(*) AS count FROM attendances a JOIN worker_profiles wp ON a.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id GROUP BY d.company, a.status ORDER BY d.company;"
 
     # Leave Analytics
@@ -408,27 +417,35 @@ def _rule_based_fallback_sql(question: str) -> str:
         return "SELECT d.company, SUM(p.net_salary) AS total_salary_expense, COUNT(p.id) AS workers_paid FROM payrolls p JOIN worker_profiles wp ON p.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id GROUP BY d.company ORDER BY total_salary_expense DESC;"
     if "pending salary" in q:
         return "SELECT d.worker_id_str, cp.full_name, d.company, p.month, p.year, p.net_salary, p.status FROM payrolls p JOIN worker_profiles wp ON p.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id JOIN job_applications ja ON d.application_id = ja.id JOIN candidate_profiles cp ON ja.candidate_id = cp.id WHERE p.status = 'PENDING';"
+    if "salary" in q or "payroll" in q:
+        return "SELECT month, year, SUM(net_salary) AS total_disbursed, COUNT(*) AS count FROM payrolls GROUP BY month, year ORDER BY year DESC, month DESC;"
 
     # Complaints Analytics
     if "how many complaints" in q or "pending complaints" in q:
         return "SELECT status, COUNT(*) AS complaint_count FROM complaints GROUP BY status;"
-    if "unresolved complaints" in q:
+    if "unresolved complaints" in q or "complaint" in q:
         return "SELECT c.id, c.title, c.description, c.status, d.company, cp.full_name AS worker_name FROM complaints c JOIN worker_profiles wp ON c.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id JOIN job_applications ja ON d.application_id = ja.id JOIN candidate_profiles cp ON ja.candidate_id = cp.id WHERE c.status != 'RESOLVED' ORDER BY c.created_at DESC;"
 
     # Supervisor Analytics
-    if "supervisor" in q and "how many" in q:
+    if "supervisor" in q:
         return "SELECT sp.name AS supervisor_name, sp.area, sp.assigned_company, COUNT(d.id) AS assigned_workers FROM supervisor_profiles sp LEFT JOIN deployments d ON sp.id = d.supervisor_id WHERE sp.is_approved = TRUE GROUP BY sp.id, sp.name, sp.area, sp.assigned_company ORDER BY assigned_workers DESC;"
 
-    # Recruitment Analytics
+    # Recruitment & Job Analytics
+    if "job" in q or "vacanc" in q or "opening" in q:
+        return "SELECT title, company, role, location, vacancies, salary, shift FROM jobs WHERE is_active = TRUE ORDER BY id DESC;"
     if "waiting for approval" in q or "pending candidate" in q:
         return "SELECT COUNT(*) AS pending_candidates FROM candidate_profiles cp LEFT JOIN job_applications ja ON cp.id = ja.candidate_id WHERE ja.status = 'APPLIED' OR ja.id IS NULL;"
     if "how many candidates were selected" in q or "selected candidate" in q:
         return "SELECT COUNT(*) AS selected_candidates FROM job_applications WHERE status = 'SELECTED';"
-    if "recruitment statistics" in q or "application statistics" in q:
+    if "recruitment statistics" in q or "application statistics" in q or "candidate" in q:
         return "SELECT status, COUNT(*) AS application_count FROM job_applications GROUP BY status ORDER BY application_count DESC;"
+    if "user" in q or "admin" in q or "account" in q:
+        return "SELECT role, COUNT(*) AS user_count FROM users GROUP BY role;"
+    if "worker" in q or "deployment" in q:
+        return "SELECT d.company, COUNT(*) AS active_workers FROM deployments d WHERE d.is_active = TRUE GROUP BY d.company ORDER BY active_workers DESC;"
 
-    # Default overview
-    return "SELECT 'Active Deployments' AS metric, COUNT(*) AS value FROM deployments WHERE is_active = TRUE UNION ALL SELECT 'Registered Workers', COUNT(*) FROM worker_profiles UNION ALL SELECT 'Open Complaints', COUNT(*) FROM complaints WHERE status != 'RESOLVED';"
+    # Fallback when question is completely ambiguous/unrecognized
+    return "SELECT 'UNRECOGNIZED_QUERY' AS status, 'Please ask specifically about workers, attendance, payroll, complaints, jobs, or supervisors' AS guidance;"
 
 
 def _synthesize_natural_language_answer(question: str, query: str, columns: List[str], rows: List[Dict[str, Any]]) -> str:
@@ -438,12 +455,26 @@ def _synthesize_natural_language_answer(question: str, query: str, columns: List
     if not rows:
         return "According to the database records, no matching data was found for your query."
 
+    # Check if query was unrecognized
+    if rows and any(r.get("status") == "UNRECOGNIZED_QUERY" for r in rows):
+        return (
+            f"I couldn't generate a specific database query for: *\"{question}\"*\n\n"
+            "Here are some questions you can ask me:\n"
+            "- **Workers:** *\"How many workers are assigned to Amazon?\"* or *\"Show company-wise worker counts\"*\n"
+            "- **Attendance:** *\"Who was absent yesterday?\"* or *\"Show attendance statistics\"*\n"
+            "- **Payroll:** *\"What is the total salary paid this month?\"* or *\"Show pending salaries\"*\n"
+            "- **Complaints:** *\"How many complaints are pending?\"*\n"
+            "- **Jobs & Recruitment:** *\"What jobs are currently open?\"* or *\"Show application statistics\"*"
+        )
+
     if groq_key:
-        try:
-            from groq import Groq
-            client = Groq(api_key=groq_key)
-            model_name = getattr(settings, "GROQ_MODEL", None) or os.environ.get("GROQ_MODEL", "") or "qwen/qwen3.8-27b"
-            prompt = f"""You are the AI Analytics Assistant for the Prashant Group Management System.
+        models_to_try = [
+            getattr(settings, "GROQ_MODEL", None) or "qwen/qwen3.8-27b",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b"
+        ]
+        models_to_try = list(dict.fromkeys([m for m in models_to_try if m]))
+        prompt = f"""You are the AI Analytics Assistant for the Prashant Group Management System.
 The administrator asked: "{question}"
 
 The SQL query executed:
@@ -460,18 +491,24 @@ Instructions:
 5. Be concise and business-oriented.
 6. Do NOT include any thinking tags or internal reasoning.
 """
-            completion = client.chat.completions.create(
-                model=model_name,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.2,
-                max_tokens=600,
-            )
-            answer = completion.choices[0].message.content.strip()
-            # Strip any thinking tags
-            answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.DOTALL).strip()
-            return answer
-        except Exception as e:
-            logger.error(f"Groq response generation fallback: {e}")
+        from groq import Groq
+        client = Groq(api_key=groq_key)
+
+        for model_name in models_to_try:
+            try:
+                completion = client.chat.completions.create(
+                    model=model_name,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0.2,
+                    max_tokens=600,
+                )
+                answer = completion.choices[0].message.content.strip()
+                # Strip any thinking tags
+                answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.DOTALL).strip()
+                if answer:
+                    return answer
+            except Exception as e:
+                logger.warning(f"Groq response generation fallback with {model_name}: {e}")
 
     # Fallback formatting when running offline
     if len(rows) == 1 and len(columns) == 1:

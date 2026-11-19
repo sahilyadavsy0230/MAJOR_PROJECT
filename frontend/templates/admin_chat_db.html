@@ -412,18 +412,67 @@
     `;
   }
 
+  function renderMarkdownTables(text) {
+    const lines = text.split('\n');
+    let out = [];
+    let inTable = false;
+    let tableRows = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (line.startsWith('|') && line.endsWith('|')) {
+        inTable = true;
+        tableRows.push(line);
+      } else {
+        if (inTable) {
+          out.push(buildHtmlTable(tableRows));
+          tableRows = [];
+          inTable = false;
+        }
+        out.push(lines[i]);
+      }
+    }
+    if (inTable && tableRows.length > 0) {
+      out.push(buildHtmlTable(tableRows));
+    }
+    return out.join('\n');
+  }
+
+  function buildHtmlTable(rows) {
+    if (rows.length < 2) return rows.join('\n');
+    const headerCols = rows[0].split('|').map(s => s.trim()).filter(s => s !== '');
+    let html = '<div style="overflow-x:auto;margin:12px 0;"><table class="pg-table" style="font-size:12px;margin:0;width:100%;background:#fff;"><thead><tr>';
+    headerCols.forEach(h => html += `<th>${escapeHtml(h)}</th>`);
+    html += '</tr></thead><tbody>';
+
+    for (let r = 2; r < rows.length; r++) {
+      const rawCols = rows[r].split('|').map(s => s.trim());
+      // remove leading & trailing empty splits
+      const cols = rawCols.filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+      if (cols.length === 0) continue;
+      html += '<tr>';
+      for (let c = 0; c < headerCols.length; c++) {
+        const val = cols[c] !== undefined ? cols[c] : '—';
+        html += `<td>${escapeHtml(val)}</td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+    return html;
+  }
+
   function formatMarkdown(text) {
     if (!text) return '';
-    let html = escapeHtml(text);
-    // Bold
-    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    // Italic
-    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
-    // Code blocks
-    html = html.replace(/`([^`]+)`/g, '<code style="background:#f1f5f9;color:#0f172a;padding:2px 5px;border-radius:4px;font-size:12px;">$1</code>');
-    // Convert newlines
-    html = html.replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
-    return html;
+    // Process markdown tables first
+    let processed = renderMarkdownTables(text);
+    // Bold & italic
+    processed = processed.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    processed = processed.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    // Code
+    processed = processed.replace(/`([^`]+)`/g, '<code style="background:#f1f5f9;color:#0f172a;padding:2px 5px;border-radius:4px;font-size:12px;">$1</code>');
+    // Convert newlines (avoid breaking inside table tags)
+    processed = processed.replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
+    return processed;
   }
 
   function escapeHtml(str) {

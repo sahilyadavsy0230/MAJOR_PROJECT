@@ -165,38 +165,46 @@ GUIDELINES:
 """
 
     if groq_key:
-        try:
-            from groq import Groq
-            import re as _re
-            client = Groq(api_key=groq_key)
-            model_name = getattr(settings, "GROQ_MODEL", None) or os.environ.get("GROQ_MODEL", "") or "qwen/qwen3.8-27b"
-            logger.info(f"RAG chatbot using Groq model: {model_name}")
-            completion = client.chat.completions.create(
-                model=model_name,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": clean_msg}
-                ],
-                temperature=0.3,
-                max_tokens=650,
-            )
-            actions = [
-                {"label": "Browse Open Jobs", "url": "/jobs"},
-                {"label": "Register Online", "url": "/register"},
-                {"label": "Contact Pune Office", "url": "/contact"}
-            ]
-            ans_text = completion.choices[0].message.content.strip()
-            # Strip any thinking tags (some models include <think> blocks)
-            ans_text = _re.sub(r"<think>.*?</think>", "", ans_text, flags=_re.DOTALL).strip()
-            return {
-                "answer": ans_text,
-                "response": ans_text,
-                "suggested_actions": actions,
-                "role": role or "Visitor",
-                "source": "groq_ai"
-            }
-        except Exception as e:
-            logger.error(f"Groq API call error in company RAG: {e}")
+        models_to_try = [
+            getattr(settings, "GROQ_MODEL", None) or "qwen/qwen3.8-27b",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b"
+        ]
+        models_to_try = list(dict.fromkeys([m for m in models_to_try if m]))
+        from groq import Groq
+        import re as _re
+        client = Groq(api_key=groq_key)
+
+        for model_name in models_to_try:
+            try:
+                logger.info(f"RAG chatbot trying Groq model: {model_name}")
+                completion = client.chat.completions.create(
+                    model=model_name,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": clean_msg}
+                    ],
+                    temperature=0.3,
+                    max_tokens=650,
+                )
+                actions = [
+                    {"label": "Browse Open Jobs", "url": "/jobs"},
+                    {"label": "Register Online", "url": "/register"},
+                    {"label": "Contact Pune Office", "url": "/contact"}
+                ]
+                ans_text = completion.choices[0].message.content.strip()
+                # Strip any thinking tags (some models include <think> blocks)
+                ans_text = _re.sub(r"<think>.*?</think>", "", ans_text, flags=_re.DOTALL).strip()
+                if ans_text:
+                    return {
+                        "answer": ans_text,
+                        "response": ans_text,
+                        "suggested_actions": actions,
+                        "role": role or "Visitor",
+                        "source": "groq_ai"
+                    }
+            except Exception as e:
+                logger.warning(f"Groq error with {model_name} in company RAG: {e}")
 
     # Offline Smart Fallback Synthesis
     ans = _smart_offline_rag_reply(clean_msg, context)

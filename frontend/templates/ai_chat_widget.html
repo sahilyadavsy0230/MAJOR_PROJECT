@@ -343,9 +343,18 @@
     const msg = document.createElement('div');
     msg.className = `pg-ai-msg pg-ai-msg-${sender}`;
 
-    // Simple markdown-style line breaks and bolding
-    let formatted = escapeHtml(text).replace(/\n/g, '<br>');
+    // Markdown formatting: bold, italic, links, lists, linebreaks
+    let formatted = escapeHtml(text);
+    // Bold
     formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    // Italic
+    formatted = formatted.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    // Markdown links [text](url) -> safe internal or external links
+    formatted = formatted.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" style="color:#FF5E36;font-weight:600;text-decoration:underline;">$1</a>');
+    // Bullet points
+    formatted = formatted.replace(/^\s*[-•]\s+(.*)$/gm, '<li style="margin-left:14px;">$1</li>');
+    // Line breaks
+    formatted = formatted.replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
     msg.innerHTML = formatted;
 
     if (actions && actions.length > 0) {
