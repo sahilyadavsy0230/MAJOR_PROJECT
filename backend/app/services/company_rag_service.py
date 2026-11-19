@@ -167,8 +167,10 @@ GUIDELINES:
     if groq_key:
         try:
             from groq import Groq
+            import re as _re
             client = Groq(api_key=groq_key)
-            model_name = getattr(settings, "GROQ_MODEL", "llama-3.3-70b-versatile")
+            model_name = getattr(settings, "GROQ_MODEL", None) or os.environ.get("GROQ_MODEL", "") or "qwen/qwen3.8-27b"
+            logger.info(f"RAG chatbot using Groq model: {model_name}")
             completion = client.chat.completions.create(
                 model=model_name,
                 messages=[
@@ -184,15 +186,17 @@ GUIDELINES:
                 {"label": "Contact Pune Office", "url": "/contact"}
             ]
             ans_text = completion.choices[0].message.content.strip()
+            # Strip any thinking tags (some models include <think> blocks)
+            ans_text = _re.sub(r"<think>.*?</think>", "", ans_text, flags=_re.DOTALL).strip()
             return {
                 "answer": ans_text,
                 "response": ans_text,
                 "suggested_actions": actions,
                 "role": role or "Visitor",
-                "source": "groq_llama_3_3"
+                "source": "groq_ai"
             }
         except Exception as e:
-            logger.warning(f"Groq API call error in company RAG: {e}")
+            logger.error(f"Groq API call error in company RAG: {e}")
 
     # Offline Smart Fallback Synthesis
     ans = _smart_offline_rag_reply(clean_msg, context)

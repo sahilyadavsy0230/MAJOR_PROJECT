@@ -347,7 +347,8 @@ STRICT RULES:
         try:
             from groq import Groq
             client = Groq(api_key=groq_key)
-            model_name = getattr(settings, "GROQ_MODEL", "llama-3.3-70b-versatile")
+            model_name = getattr(settings, "GROQ_MODEL", None) or os.environ.get("GROQ_MODEL", "") or "qwen/qwen3.8-27b"
+            logger.info(f"Text-to-SQL using Groq model: {model_name}")
             completion = client.chat.completions.create(
                 model=model_name,
                 messages=messages,
@@ -358,9 +359,12 @@ STRICT RULES:
             # Clean markdown codeblocks if present
             raw_sql = re.sub(r"^```(?:sql)?\s*", "", raw_sql, flags=re.IGNORECASE)
             raw_sql = re.sub(r"\s*```$", "", raw_sql)
+            # Strip any thinking tags (some models include <think> blocks)
+            raw_sql = re.sub(r"<think>.*?</think>", "", raw_sql, flags=re.DOTALL).strip()
+            logger.info(f"LLM generated SQL: {raw_sql}")
             return raw_sql.strip()
         except Exception as e:
-            logger.warning(f"Groq API call error: {e}")
+            logger.error(f"Groq API call error in SQL generation: {e}")
 
     # Offline Intelligent Fallback Engine (runs when GROQ_API_KEY is not yet configured)
     return _rule_based_fallback_sql(question)
@@ -438,7 +442,7 @@ def _synthesize_natural_language_answer(question: str, query: str, columns: List
         try:
             from groq import Groq
             client = Groq(api_key=groq_key)
-            model_name = getattr(settings, "GROQ_MODEL", "llama-3.3-70b-versatile")
+            model_name = getattr(settings, "GROQ_MODEL", None) or os.environ.get("GROQ_MODEL", "") or "qwen/qwen3.8-27b"
             prompt = f"""You are the AI Analytics Assistant for the Prashant Group Management System.
 The administrator asked: "{question}"
 
@@ -454,6 +458,7 @@ Instructions:
 3. If there are single summary numbers, highlight them clearly.
 4. Do NOT make up any numbers or data not present in the results.
 5. Be concise and business-oriented.
+6. Do NOT include any thinking tags or internal reasoning.
 """
             completion = client.chat.completions.create(
                 model=model_name,
@@ -461,9 +466,12 @@ Instructions:
                 temperature=0.2,
                 max_tokens=600,
             )
-            return completion.choices[0].message.content.strip()
+            answer = completion.choices[0].message.content.strip()
+            # Strip any thinking tags
+            answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.DOTALL).strip()
+            return answer
         except Exception as e:
-            logger.warning(f"Groq response generation fallback: {e}")
+            logger.error(f"Groq response generation fallback: {e}")
 
     # Fallback formatting when running offline
     if len(rows) == 1 and len(columns) == 1:

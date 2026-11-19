@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     # Sentry Error Monitoring (production only)
     SENTRY_DSN: str = ""        # Set in .env.production → your Sentry DSN
 
+    # AI / LLM Configuration (college-ai branch)
+    GROQ_API_KEY: str = ""      # Set in .env → your Groq API key (https://console.groq.com)
+    GROQ_MODEL: str = "qwen/qwen3.8-27b"  # Groq model for Text-to-SQL and RAG chatbot
+
     # Company Details (used in emails & PDF letterhead)
     COMPANY_NAME: str = "Prashant Group"
     COMPANY_TAGLINE: str = "Industrial Manpower Solutions"
