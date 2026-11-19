@@ -1,0 +1,452 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Chat with Database (AI Analytics) — Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+  .chat-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 170px);
+    background: #fff;
+    border: 1px solid var(--ink-05);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+    overflow: hidden;
+  }
+  .chat-header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--ink-05);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    background: #FDFBFB;
+  }
+  .msg-row {
+    display: flex;
+    gap: 12px;
+    max-width: 85%;
+  }
+  .msg-row.user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+  }
+  .msg-row.ai {
+    align-self: flex-start;
+  }
+  .msg-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .msg-avatar.user {
+    background: #2D3B42;
+    color: #fff;
+  }
+  .msg-avatar.ai {
+    background: #FDF1EE;
+    color: var(--coral);
+    border: 1px solid rgba(239, 70, 35, 0.2);
+  }
+  .msg-bubble {
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  .msg-row.user .msg-bubble {
+    background: #2D3B42;
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg-row.ai .msg-bubble {
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--ink-10);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  }
+  .sql-accordion {
+    margin-top: 10px;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #F8FAFC;
+    font-size: 12px;
+  }
+  .sql-header {
+    padding: 6px 12px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #EDF2F7;
+    font-weight: 600;
+    color: #475569;
+    user-select: none;
+  }
+  .sql-code {
+    padding: 10px 12px;
+    background: #1E293B;
+    color: #38BDF8;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    margin: 0;
+  }
+  .suggested-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 8px 1.5rem;
+    background: #fff;
+    border-top: 1px solid var(--ink-05);
+  }
+  .chip-btn {
+    border: 1px solid var(--ink-10);
+    background: var(--ink-02);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--ink);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .chip-btn:hover {
+    background: #FDF1EE;
+    border-color: var(--coral);
+    color: var(--coral);
+  }
+  .chat-input-bar {
+    padding: 12px 1.5rem;
+    background: #fff;
+    border-top: 1px solid var(--ink-05);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .typing-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--coral);
+    animation: typing 1.4s infinite ease-in-out both;
+  }
+  .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+  .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+  @keyframes typing {
+    0%, 80%, 100% { transform: scale(0); }
+    40% { transform: scale(1); }
+  }
+  /* Table styling in AI responses */
+  .msg-bubble table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  .msg-bubble th, .msg-bubble td {
+    padding: 6px 10px;
+    border: 1px solid #E2E8F0;
+    text-align: left;
+  }
+  .msg-bubble th {
+    background: #F1F5F9;
+    font-weight: 700;
+  }
+</style>
+{% endblock %}
+
+{% block sidebar %}
+  <div class="sidebar-label">Main</div>
+  <a href="/dashboard/admin" class="sidebar-link"><i class="bi bi-speedometer2"></i> Overview</a>
+  <a href="/dashboard/admin/analytics" class="sidebar-link"><i class="bi bi-bar-chart-fill"></i> Analytics</a>
+  <div class="sidebar-label">AI &amp; Intelligence</div>
+  <a href="/dashboard/admin/chat-db" class="sidebar-link active" style="color:var(--coral);font-weight:700;"><i class="bi bi-database-fill-gear"></i> Chat with DB</a>
+  <div class="sidebar-label">Recruitment</div>
+  <a href="/dashboard/admin/jobs" class="sidebar-link"><i class="bi bi-briefcase"></i> Jobs &amp; Applications</a>
+  <a href="/dashboard/admin/candidates" class="sidebar-link"><i class="bi bi-people"></i> Candidates</a>
+  <a href="/dashboard/admin/workers" class="sidebar-link"><i class="bi bi-person-badge"></i> Workers</a>
+  <div class="sidebar-label">Management</div>
+  <a href="/dashboard/admin/supervisors" class="sidebar-link"><i class="bi bi-person-gear"></i> Supervisors</a>
+  <a href="/dashboard/admin/complaints" class="sidebar-link"><i class="bi bi-chat-left-text"></i> Complaints</a>
+  <a href="/dashboard/admin/inquiries" class="sidebar-link"><i class="bi bi-envelope-paper"></i> Inquiries</a>
+{% endblock %}
+
+{% block content %}
+<div class="dash-header mb-3">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-database-fill-gear text-coral me-2"></i>AI Chat with Database</h1>
+    <p style="margin:4px 0 0;color:var(--ink-60);font-size:13px;">Ask natural language questions about workers, companies, attendance, payroll, complaints, and recruitment. Generates safe read-only SQL with schema validation.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge" style="background:#EBF8F2;color:#16A34A;padding:6px 12px;font-size:12px;border:1px solid rgba(22,163,74,0.2);">
+      <i class="bi bi-shield-check me-1"></i> Strict DQL (Read-Only)
+    </span>
+    <button onclick="clearChatHistory()" class="btn btn-outline-secondary btn-sm" style="font-size:12px;border-radius:8px;">
+      <i class="bi bi-trash3 me-1"></i> Clear Chat
+    </button>
+  </div>
+</div>
+
+<div class="chat-container">
+  <!-- Header Bar -->
+  <div class="chat-header">
+    <div class="d-flex align-items-center gap-2">
+      <div style="width:10px;height:10px;border-radius:50%;background:#16A34A;"></div>
+      <span style="font-weight:700;font-size:14px;color:var(--ink);">PostgreSQL Analytics Assistant</span>
+      <span class="badge bg-light text-muted border ms-1" style="font-size:10px;">Llama 3.3 · SQLGlot Verified</span>
+    </div>
+    <div style="font-size:12px;color:var(--ink-60);">
+      Connected to: <strong>Prashant Group PostgreSQL</strong>
+    </div>
+  </div>
+
+  <!-- Messages Scroll Area -->
+  <div class="chat-messages" id="chatMessages">
+    <!-- Initial Welcome Message -->
+    <div class="msg-row ai">
+      <div class="msg-avatar ai"><i class="bi bi-robot"></i></div>
+      <div class="msg-bubble">
+        <strong>Welcome, Administrator!</strong><br>
+        I am your AI Database Assistant. You can ask me any question about your workforce, company placements, attendance records, payroll, or grievances.
+        <div style="margin-top:8px;font-size:12px;color:var(--ink-60);">
+          Every question is converted into safe, read-only SQL validated against the database schema before execution.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Suggested Question Chips -->
+  <div class="suggested-chips">
+    <button class="chip-btn" onclick="sendSuggested('How many workers are registered in the system?')">Total Workers</button>
+    <button class="chip-btn" onclick="sendSuggested('Give me company-wise worker counts.')">Company-wise Workers</button>
+    <button class="chip-btn" onclick="sendSuggested('How many workers are currently active?')">Active Workers</button>
+    <button class="chip-btn" onclick="sendSuggested('How many workers were present today?')">Present Today</button>
+    <button class="chip-btn" onclick="sendSuggested('What is the total salary paid this month?')">Total Salary Paid</button>
+    <button class="chip-btn" onclick="sendSuggested('How many complaints are pending?')">Pending Complaints</button>
+    <button class="chip-btn" onclick="sendSuggested('How many candidates are waiting for approval?')">Recruitment Pipeline</button>
+  </div>
+
+  <!-- Chat Input Bar -->
+  <form id="chatForm" class="chat-input-bar">
+    <input type="text" id="chatInput" class="form-control" placeholder="Ask a question about the database (e.g. How many workers in Amazon?)..." autocomplete="off" required style="border-radius:10px;padding:10px 14px;font-size:14px;">
+    <button type="submit" id="btnSend" class="btn-primary" style="padding:10px 20px;border-radius:10px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
+      <span>Send</span> <i class="bi bi-send-fill"></i>
+    </button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const chatMessages = document.getElementById('chatMessages');
+  const chatForm = document.getElementById('chatForm');
+  const chatInput = document.getElementById('chatInput');
+  const btnSend = document.getElementById('btnSend');
+
+  function scrollToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function appendUserMessage(text) {
+    const row = document.createElement('div');
+    row.className = 'msg-row user';
+    row.innerHTML = `
+      <div class="msg-avatar user"><i class="bi bi-person-fill"></i></div>
+      <div class="msg-bubble">${escapeHtml(text)}</div>
+    `;
+    chatMessages.appendChild(row);
+    scrollToBottom();
+  }
+
+  function appendLoadingBubble() {
+    const row = document.createElement('div');
+    row.className = 'msg-row ai';
+    row.id = 'loadingBubble';
+    row.innerHTML = `
+      <div class="msg-avatar ai"><i class="bi bi-robot"></i></div>
+      <div class="msg-bubble">
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+        <span style="font-size:12px;color:var(--ink-60);margin-left:8px;">Analyzing question &amp; querying database...</span>
+      </div>
+    `;
+    chatMessages.appendChild(row);
+    scrollToBottom();
+  }
+
+  function removeLoadingBubble() {
+    const el = document.getElementById('loadingBubble');
+    if (el) el.remove();
+  }
+
+  function appendAiResponse(data) {
+    removeLoadingBubble();
+    const row = document.createElement('div');
+    row.className = 'msg-row ai';
+
+    let answerHtml = formatMarkdown(data.answer);
+
+    // If tabular rows returned and markdown doesn't have table, render HTML table
+    if (data.rows && data.rows.length > 0 && !answerHtml.includes('<table')) {
+      const cols = data.columns || Object.keys(data.rows[0]);
+      let tableHtml = '<div style="overflow-x:auto;margin-top:10px;"><table class="pg-table" style="font-size:12px;margin:0;"><thead><tr>';
+      cols.forEach(c => tableHtml += `<th>${escapeHtml(c.replace(/_/g, ' ').toUpperCase())}</th>`);
+      tableHtml += '</tr></thead><tbody>';
+      data.rows.slice(0, 15).forEach(r => {
+        tableHtml += '<tr>';
+        cols.forEach(c => tableHtml += `<td>${escapeHtml(String(r[c] !== null && r[c] !== undefined ? r[c] : '—'))}</td>`);
+        tableHtml += '</tr>';
+      });
+      tableHtml += '</tbody></table></div>';
+      answerHtml += tableHtml;
+    }
+
+    // SQL Accordion
+    let sqlAccordionHtml = '';
+    if (data.sql) {
+      const sqlId = 'sql_' + Math.random().toString(36).substring(2, 9);
+      sqlAccordionHtml = `
+        <div class="sql-accordion">
+          <div class="sql-header" onclick="toggleSql('${sqlId}')">
+            <span><i class="bi bi-code-slash text-coral me-1"></i> Generated PostgreSQL Query</span>
+            <span>
+              <span class="badge bg-success" style="font-size:10px;font-weight:600;"><i class="bi bi-check-circle me-1"></i>Validated</span>
+              <span class="badge bg-secondary" style="font-size:10px;margin-left:4px;">${data.execution_time_ms || 0} ms</span>
+              <i class="bi bi-chevron-down ms-1" id="icon_${sqlId}"></i>
+            </span>
+          </div>
+          <pre class="sql-code" id="${sqlId}" style="display:none;">${escapeHtml(data.sql)}</pre>
+        </div>
+      `;
+    }
+
+    row.innerHTML = `
+      <div class="msg-avatar ai"><i class="bi bi-robot"></i></div>
+      <div class="msg-bubble">
+        ${answerHtml}
+        ${sqlAccordionHtml}
+      </div>
+    `;
+    chatMessages.appendChild(row);
+    scrollToBottom();
+  }
+
+  function toggleSql(id) {
+    const el = document.getElementById(id);
+    const icon = document.getElementById('icon_' + id);
+    if (el.style.display === 'none') {
+      el.style.display = 'block';
+      if (icon) icon.className = 'bi bi-chevron-up ms-1';
+    } else {
+      el.style.display = 'none';
+      if (icon) icon.className = 'bi bi-chevron-down ms-1';
+    }
+  }
+
+  async function handleSend(question) {
+    const q = question.trim();
+    if (!q) return;
+
+    appendUserMessage(q);
+    chatInput.value = '';
+    btnSend.disabled = true;
+    appendLoadingBubble();
+
+    try {
+      const res = await apiPost('/api/v1/ai/admin-sql/chat', { question: q });
+      if (res) {
+        appendAiResponse(res);
+      } else {
+        removeLoadingBubble();
+        appendAiResponse({ answer: 'Communication error with the AI analytics service. Please try again.' });
+      }
+    } catch (err) {
+      removeLoadingBubble();
+      appendAiResponse({ answer: 'Network error: ' + err.message });
+    } finally {
+      btnSend.disabled = false;
+      chatInput.focus();
+    }
+  }
+
+  chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleSend(chatInput.value);
+  });
+
+  function sendSuggested(q) {
+    handleSend(q);
+  }
+
+  async function clearChatHistory() {
+    if (!confirm('Clear the current database chat conversation?')) return;
+    await apiPost('/api/v1/ai/admin-sql/clear', {});
+    chatMessages.innerHTML = `
+      <div class="msg-row ai">
+        <div class="msg-avatar ai"><i class="bi bi-robot"></i></div>
+        <div class="msg-bubble">
+          <strong>Conversation Cleared</strong><br>
+          You can ask a fresh question about workers, attendance, payroll, or complaints.
+        </div>
+      </div>
+    `;
+  }
+
+  function formatMarkdown(text) {
+    if (!text) return '';
+    let html = escapeHtml(text);
+    // Bold
+    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    // Italic
+    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    // Code blocks
+    html = html.replace(/`([^`]+)`/g, '<code style="background:#f1f5f9;color:#0f172a;padding:2px 5px;border-radius:4px;font-size:12px;">$1</code>');
+    // Convert newlines
+    html = html.replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
+    return html;
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  // Load existing history if available
+  async function loadHistory() {
+    try {
+      const res = await apiGet('/api/v1/ai/admin-sql/history');
+      if (res && res.history && res.history.length > 0) {
+        res.history.forEach(item => {
+          appendUserMessage(item.question);
+          appendAiResponse({ answer: item.answer, sql: item.sql, execution_time_ms: 10 });
+        });
+      }
+    } catch (e) {
+      console.warn('Could not load chat history:', e);
+    }
+  }
+
+  loadHistory();
+</script>
+{% endblock %}
+

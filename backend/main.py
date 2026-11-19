@@ -222,6 +222,7 @@ from backend.app.api.v1.worker     import router as worker_router
 from backend.app.api.v1.supervisor import router as supervisor_router
 from backend.app.api.v1.documents  import router as documents_router
 from backend.app.api.v1.contact    import router as contact_router
+from backend.app.api.v1.ai         import router as ai_router
 
 app.include_router(auth_router,       prefix="/api/v1/auth",        tags=["Auth"])
 app.include_router(jobs_router,       prefix="/api/v1/jobs",        tags=["Jobs"])
@@ -231,6 +232,7 @@ app.include_router(worker_router,     prefix="/api/v1/worker",      tags=["Worke
 app.include_router(supervisor_router, prefix="/api/v1/supervisor",  tags=["Supervisor"])
 app.include_router(documents_router,  prefix="/api/v1/documents",   tags=["Documents"])
 app.include_router(contact_router,    prefix="/api/v1",             tags=["Contact"])
+app.include_router(ai_router,         prefix="/api/v1/ai",          tags=["AI"])
 
 # ── Auto Database Schema Initialization on Startup ──────────
 @app.on_event("startup")
@@ -386,6 +388,10 @@ async def admin_supervisor_tracker(request: Request):
 async def admin_deploy(request: Request, app_id: int):
     return templates.TemplateResponse(request=request, name="admin_deploy.html",
                                       context={"app_id": app_id})
+
+@app.get("/dashboard/admin/chat-db")
+async def admin_chat_db(request: Request):
+    return templates.TemplateResponse(request=request, name="admin_chat_db.html")
 
 @app.get("/dashboard/candidate")
 async def candidate_dashboard(request: Request):

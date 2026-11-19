@@ -1,0 +1,430 @@
+<!-- Floating Prashant Group AI Assistant Widget -->
+<style>
+  .pg-ai-fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #FF5E36 0%, #D83C14 100%);
+    color: #ffffff !important;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: var(--font-sans, 'Manrope', sans-serif);
+    box-shadow: 0 10px 28px rgba(255, 94, 54, 0.4);
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .pg-ai-fab:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 14px 34px rgba(255, 94, 54, 0.5);
+    color: #ffffff !important;
+  }
+  .pg-ai-fab .ai-badge-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #10B981;
+    display: inline-block;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.7);
+  }
+
+  .pg-ai-window {
+    position: fixed;
+    bottom: 84px;
+    right: 24px;
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    height: 540px;
+    max-height: calc(100vh - 120px);
+    background: #ffffff;
+    border-radius: 20px;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 24px 56px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(0, 0, 0, 0.05);
+    z-index: 1065;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: var(--font-sans, 'Manrope', sans-serif);
+    animation: pgAiFadeUp 0.22s ease-out;
+  }
+  .pg-ai-window.open {
+    display: flex;
+  }
+  @keyframes pgAiFadeUp {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .pg-ai-header {
+    background: linear-gradient(135deg, #1E232A 0%, #15191E 100%);
+    color: #ffffff;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .pg-ai-header-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pg-ai-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #FF5E36, #E04820);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .pg-ai-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0;
+    line-height: 1.2;
+    color: #fff;
+  }
+  .pg-ai-sub {
+    font-size: 11px;
+    color: rgba(255,255,255,0.65);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pg-ai-sub .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10B981;
+    display: inline-block;
+  }
+
+  .pg-ai-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    background: #F8FAFC;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pg-ai-msg {
+    max-width: 86%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .pg-ai-msg-assistant {
+    align-self: flex-start;
+    background: #FFFFFF;
+    color: #1E232A;
+    border: 1px solid #E2E8F0;
+    border-top-left-radius: 4px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  }
+  .pg-ai-msg-user {
+    align-self: flex-end;
+    background: #FF5E36;
+    color: #FFFFFF;
+    border-top-right-radius: 4px;
+  }
+
+  .pg-ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .pg-ai-chip {
+    background: #EEF2F6;
+    border: 1px solid #E2E8F0;
+    color: #334155;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pg-ai-chip:hover {
+    background: #FF5E36;
+    color: #fff;
+    border-color: #FF5E36;
+  }
+
+  .pg-ai-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+    margin-right: 6px;
+    padding: 5px 11px;
+    background: rgba(255, 94, 54, 0.1);
+    color: #D83C14;
+    border: 1px solid rgba(255, 94, 54, 0.25);
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+  .pg-ai-action-btn:hover {
+    background: #FF5E36;
+    color: #fff;
+  }
+
+  .pg-ai-footer {
+    padding: 12px 14px;
+    background: #ffffff;
+    border-top: 1px solid #E2E8F0;
+  }
+  .pg-ai-input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #F1F5F9;
+    border-radius: 12px;
+    padding: 6px 8px 6px 14px;
+    border: 1px solid transparent;
+    transition: border-color 0.2s;
+  }
+  .pg-ai-input-group:focus-within {
+    border-color: #FF5E36;
+    background: #ffffff;
+  }
+  .pg-ai-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    outline: none;
+    font-size: 13px;
+    color: #0F172A;
+    font-family: inherit;
+  }
+  .pg-ai-send-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #FF5E36;
+    color: #fff;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 12px;
+    transition: opacity 0.15s;
+  }
+  .pg-ai-send-btn:hover {
+    opacity: 0.9;
+  }
+  .pg-ai-send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+</style>
+
+<!-- Floating Toggle FAB -->
+<button class="pg-ai-fab" id="pgAiToggleBtn" onclick="togglePgAiWidget()" title="Prashant Group AI Assistant">
+  <i class="bi bi-stars"></i>
+  <span>Ask AI</span>
+  <span class="ai-badge-dot"></span>
+</button>
+
+<!-- Floating Chat Window -->
+<div class="pg-ai-window" id="pgAiWindow">
+  <!-- Header -->
+  <div class="pg-ai-header">
+    <div class="pg-ai-header-info">
+      <div class="pg-ai-avatar">
+        <i class="bi bi-robot"></i>
+      </div>
+      <div>
+        <h6 class="pg-ai-title">Prashant Group AI</h6>
+        <p class="pg-ai-sub"><span class="live-dot"></span> Online &bull; RAG Enabled</p>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-link text-white-50 p-1" onclick="clearPgAiChat()" title="Clear chat" style="font-size:13px; text-decoration:none;">
+        <i class="bi bi-arrow-counterclockwise"></i>
+      </button>
+      <button class="btn btn-sm btn-link text-white-50 p-1" onclick="togglePgAiWidget()" title="Close" style="font-size:16px; text-decoration:none;">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Messages Body -->
+  <div class="pg-ai-body" id="pgAiBody">
+    <div class="pg-ai-msg pg-ai-msg-assistant">
+      <strong>Namaste! 🙏</strong><br>
+      I'm the Prashant Group AI Assistant. Ask me anything about our company, open jobs, registration process, or office locations!
+      <div class="pg-ai-chips">
+        <span class="pg-ai-chip" onclick="askPgAiChip('What jobs are currently open?')">💼 Open Jobs</span>
+        <span class="pg-ai-chip" onclick="askPgAiChip('How do I apply as a worker/candidate?')">📝 How to Apply</span>
+        <span class="pg-ai-chip" onclick="askPgAiChip('What client companies do you serve?')">🏢 Client Companies</span>
+        <span class="pg-ai-chip" onclick="askPgAiChip('Where is your Pune head office?')">📍 Office Address</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer Input -->
+  <div class="pg-ai-footer">
+    <div class="pg-ai-input-group">
+      <input type="text" id="pgAiInput" class="pg-ai-input" placeholder="Type your question..." onkeydown="handlePgAiKeyDown(event)">
+      <button class="pg-ai-send-btn" id="pgAiSendBtn" onclick="sendPgAiMessage()">
+        <i class="bi bi-send-fill"></i>
+      </button>
+    </div>
+    <div style="font-size:10px; color:#94A3B8; text-align:center; margin-top:6px;">
+      Powered by Llama 3.3 &amp; Prashant Group Knowledge Base
+    </div>
+  </div>
+</div>
+
+<script>
+  let pgAiOpen = false;
+
+  function togglePgAiWidget() {
+    const win = document.getElementById('pgAiWindow');
+    pgAiOpen = !pgAiOpen;
+    if (pgAiOpen) {
+      win.classList.add('open');
+      setTimeout(() => document.getElementById('pgAiInput').focus(), 150);
+    } else {
+      win.classList.remove('open');
+    }
+  }
+
+  function handlePgAiKeyDown(e) {
+    if (e.key === 'Enter') {
+      sendPgAiMessage();
+    }
+  }
+
+  function askPgAiChip(text) {
+    const inp = document.getElementById('pgAiInput');
+    inp.value = text;
+    sendPgAiMessage();
+  }
+
+  function clearPgAiChat() {
+    const body = document.getElementById('pgAiBody');
+    body.innerHTML = `
+      <div class="pg-ai-msg pg-ai-msg-assistant">
+        <strong>Chat reset.</strong><br>
+        How can I help you?
+        <div class="pg-ai-chips">
+          <span class="pg-ai-chip" onclick="askPgAiChip('What jobs are currently open?')">💼 Open Jobs</span>
+          <span class="pg-ai-chip" onclick="askPgAiChip('How do I apply as a worker/candidate?')">📝 How to Apply</span>
+          <span class="pg-ai-chip" onclick="askPgAiChip('What client companies do you serve?')">🏢 Client Companies</span>
+          <span class="pg-ai-chip" onclick="askPgAiChip('Where is your Pune head office?')">📍 Office Address</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function appendPgAiMsg(text, sender = 'user', actions = []) {
+    const body = document.getElementById('pgAiBody');
+    const msg = document.createElement('div');
+    msg.className = `pg-ai-msg pg-ai-msg-${sender}`;
+
+    // Simple markdown-style line breaks and bolding
+    let formatted = escapeHtml(text).replace(/\n/g, '<br>');
+    formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    msg.innerHTML = formatted;
+
+    if (actions && actions.length > 0) {
+      const actionsDiv = document.createElement('div');
+      actionsDiv.style.marginTop = '6px';
+      actions.forEach(act => {
+        const link = document.createElement('a');
+        link.className = 'pg-ai-action-btn';
+        link.href = act.url;
+        link.innerHTML = `<i class="bi bi-arrow-right-circle"></i> ${escapeHtml(act.label)}`;
+        actionsDiv.appendChild(link);
+      });
+      msg.appendChild(actionsDiv);
+    }
+
+    body.appendChild(msg);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&#039;");
+  }
+
+  async function sendPgAiMessage() {
+    const input = document.getElementById('pgAiInput');
+    const sendBtn = document.getElementById('pgAiSendBtn');
+    const text = input.value.trim();
+    if (!text) return;
+
+    appendPgAiMsg(text, 'user');
+    input.value = '';
+    sendBtn.disabled = true;
+
+    // Show temporary typing indicator
+    const body = document.getElementById('pgAiBody');
+    const typingIndicator = document.createElement('div');
+    typingIndicator.className = 'pg-ai-msg pg-ai-msg-assistant';
+    typingIndicator.id = 'pgAiTyping';
+    typingIndicator.innerHTML = '<span style="color:#64748B;"><i class="bi bi-three-dots"></i> Thinking...</span>';
+    body.appendChild(typingIndicator);
+    body.scrollTop = body.scrollHeight;
+
+    try {
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = 'Bearer ' + token;
+      }
+
+      const res = await fetch('/api/v1/ai/assistant/chat', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({ message: text })
+      });
+
+      const typingEl = document.getElementById('pgAiTyping');
+      if (typingEl) typingEl.remove();
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Failed to communicate with AI' }));
+        appendPgAiMsg('⚠️ ' + (err.detail || 'Service temporarily unavailable.'), 'assistant');
+        return;
+      }
+
+      const data = await res.json();
+      appendPgAiMsg(data.response || 'No response received.', 'assistant', data.suggested_actions || []);
+    } catch (e) {
+      const typingEl = document.getElementById('pgAiTyping');
+      if (typingEl) typingEl.remove();
+      appendPgAiMsg('⚠️ Network error. Please check your connection.', 'assistant');
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+</script>
+
