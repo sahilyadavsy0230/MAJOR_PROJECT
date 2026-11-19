@@ -20,28 +20,37 @@ logger = logging.getLogger("company_rag")
 
 COMPANY_KNOWLEDGE_DOCS = [
     {
-        "id": "company_overview",
-        "title": "About Prashant Group - Company Overview",
+        "id": "official_company_overview",
+        "title": "About Prashant Group India - Official Profile & Divisions",
         "content": (
-            "Prashant Group is a premier third-party manpower solutions and industrial staffing consultancy "
-            "headquartered in Maharashtra, India. With operations spanning key industrial hubs including Pune, "
-            "Chakan, Talegaon, Ranjangaon, Bhiwandi, Mumbai, Karad, and Satara, Prashant Group has connected "
-            "over 10,000+ candidates with leading industrial and logistics enterprises.\n"
-            "Official Contact: Email support@prashantgroupindia.in, Phone +91 98765 43210, Web www.prashantgroupindia.in.\n"
-            "Mission: To deliver verified, reliable, and skilled workforce to enterprises while guaranteeing dignity, "
-            "fair compensation, and full welfare management to every worker."
+            "Prashant Group India (Official Website: https://prashantgroupindia.in/) is a prominent diversified "
+            "industrial enterprise headquartered in Pune, Maharashtra. The group operates across two primary strategic verticals:\n"
+            "1. Industrial Manpower & Workforce Solutions: Comprehensive staffing, recruitment, background verification, "
+            "and on-site workforce management through entities including Prashant Manpower Solutions Pvt. Ltd., "
+            "Aayush Manpower Solutions, Prashant Enterprises, Sandeep Transport & Security Services, and Sandeep Foundation.\n"
+            "2. Sustainable Electric Vehicle (EV) Solutions: Manufacturing innovative electric 3-wheelers "
+            "(Passenger and Cargo in L3 & L5 categories, including the high-capacity L5N with 5.5 ft and 6.0 ft cargo trays) "
+            "manufactured at Baramati MIDC, Pune.\n"
+            "Official Head Office: Office No. 217, Metropol Building, Second Floor, Dange Chowk, Thergaon, Pune – 411033, Maharashtra.\n"
+            "EV Facility: Baramati MIDC, Pune, Maharashtra 413133.\n"
+            "Official Contact: Phone / WhatsApp: +91 95454 58624, +91 9922475940, +91 9595362611. "
+            "Email: info@prashantgroupindia.in, md@prashantgroupindia.in. Website: https://prashantgroupindia.in/.\n"
+            "Working Hours: Monday to Saturday, 09:00 AM – 08:00 PM."
         )
     },
     {
-        "id": "clients_partners",
-        "title": "Client Companies & Industrial Sectors",
+        "id": "manpower_services",
+        "title": "Manpower Solutions & Workforce Services",
         "content": (
-            "Prashant Group partners with blue-chip multinational and national corporations across logistics, "
-            "e-commerce, automotive, manufacturing, and warehousing.\n"
-            "Key Clients: Amazon India Fulfillment Centers, Flipkart Logistics, Tata Motors, Mahindra & Mahindra, "
-            "Bajaj Auto, DHL Supply Chain, Reliance Retail, and Delhivery.\n"
-            "Job Roles: Picker, Packer, Loader, Unloader, Forklift Driver, Warehouse Associate, Assembly Line Worker, "
-            "Security Guard, Quality Helper, and Machine Operator."
+            "Prashant Group's workforce division (Prashant Manpower Solutions Pvt. Ltd.) delivers end-to-end "
+            "human resource staffing across Maharashtra (Pune, Chakan, Talegaon, Ranjangaon, Mumbai, Bhiwandi, Karad, Satara):\n"
+            "- Rigorous Background Verification: Thorough screening and background checks for every worker supplied.\n"
+            "- 100% Statutory Compliance: Complete compliance record covering ESIC, Provident Fund (PF), and allied labour documentation.\n"
+            "- Trained & Well-Groomed Personnel: Deployment of skilled, semi-skilled, and unskilled staff for factories, hostels, logistics hubs, and MNCs.\n"
+            "- Logistics & Transport Support: Dedicated transport vehicle fleets and equipment procurement tailored to client operational needs.\n"
+            "- Industrial Roles: Warehouse Pickers, Packers, Material Handlers, Loaders/Unloaders, Forklift Drivers, "
+            "Assembly Line Operators, Quality Helpers, Security Guards, and Facility Staff.\n"
+            "- Corporate Clients: Amazon India Fulfillment Centers, Flipkart Logistics, Tata Motors, Mahindra, Bajaj Auto, DHL Supply Chain, and Reliance Retail."
         )
     },
     {
@@ -49,43 +58,41 @@ COMPANY_KNOWLEDGE_DOCS = [
         "title": "How to Register and Apply for Jobs",
         "content": (
             "Step-by-step Candidate Application Guide:\n"
-            "1. Registration: Go to /register, enter your email, password, full name, phone number, qualification, "
-            "and preferred job role. Upload your profile photo and mandatory KYC documents (Aadhaar Card and PAN Card).\n"
-            "2. Document Verification: Our HR administrators verify your submitted Aadhaar Card and PAN Card.\n"
-            "3. Browse & Apply: Visit the /jobs page to view current open vacancies with company details, locations, "
-            "and salary packages. Click 'Apply Now' to submit your application with a single click.\n"
-            "4. Interview Round: Once shortlisted, you receive an automated Interview Call Letter (with date, time, HR name, "
-            "and client location) via email and in your Candidate Dashboard.\n"
-            "5. Selection & Offer Letter: Upon clearing the interview, HR generates your formal Appointment / Offer Letter.\n"
-            "6. Deployment: You receive a unique Worker ID (e.g. PGW-1001), an assigned on-site Supervisor, and access to the Worker Portal."
+            "1. Registration: Visit /register, provide your name, contact details, qualification, and preferred role. "
+            "Upload your profile photo and mandatory KYC documents (Aadhaar Card and PAN Card).\n"
+            "2. Document Verification: HR administrators review and verify submitted KYC credentials.\n"
+            "3. Browse & Apply: Visit the /jobs page to view current open vacancies with client details, locations, "
+            "shifts, and salary packages. Click 'Apply Now' to submit your application immediately.\n"
+            "4. Interview Round: Shortlisted candidates receive an automated Interview Call Letter (with date, time, venue, and HR coordinator) via email and dashboard.\n"
+            "5. Offer & Appointment: Upon selection, a formal Offer / Appointment Letter is generated with compensation details.\n"
+            "6. On-site Deployment: You are issued a unique Worker ID badge (e.g. PGW-1001), assigned to an on-site Supervisor, and get access to the Worker Portal."
         )
     },
     {
         "id": "kyc_documents",
         "title": "Required KYC Documents & Profile Updates",
         "content": (
-            "Mandatory Documents for Registration:\n"
+            "Mandatory KYC Requirements for Registration:\n"
             "- Aadhaar Card (PDF, JPG, or PNG, max 10MB)\n"
             "- PAN Card (PDF, JPG, or PNG, max 10MB)\n"
             "- Profile Photograph (JPEG/PNG/WebP, max 5MB)\n"
             "Optional Educational Documents:\n"
-            "- 10th Standard Marksheet / Passing Certificate\n"
-            "- 12th Standard Marksheet / HSC Certificate\n"
-            "- Graduation / Diploma / ITI Certificate\n"
-            "Candidates can update or re-upload any document at any time through the 'Edit Profile' modal on their Candidate Dashboard."
+            "- 10th / 12th Standard Marksheets or Passing Certificates\n"
+            "- Graduation / Diploma / ITI Certificates\n"
+            "Candidates can securely view, replace, or re-upload any document at any time via the 'Edit Profile' button on the Candidate Dashboard."
         )
     },
     {
         "id": "worker_portal_attendance",
-        "title": "Worker Portal, Attendance & Payroll",
+        "title": "Worker Portal, GPS Attendance & Payroll Transparency",
         "content": (
             "Worker Operations & Welfare:\n"
-            "- Attendance Logging: Assigned on-site Supervisors mark daily attendance (PRESENT, ABSENT, HALF DAY, LEAVE) "
-            "with GPS geofence verification to ensure complete transparency.\n"
-            "- Salary & Payroll: Monthly wages and salary slips with basic pay, deductions, and net disbursed amounts "
-            "are tracked in the system. Workers can view their payment status (PAID/PENDING) anytime.\n"
-            "- Grievances & Complaints: Workers can submit complaints or requests through the Worker Dashboard. "
-            "The on-site Supervisor investigates and logs site actions, while HR Administration oversees resolution."
+            "- Attendance Logging: On-site Supervisors record daily attendance (PRESENT, ABSENT, HALF DAY, LEAVE) "
+            "using GPS geofence verification to ensure complete transparency.\n"
+            "- Salary & Payroll: Monthly wages and salary statements with basic pay, statutory deductions (PF/ESIC), "
+            "and net disbursed amounts are tracked. Workers can check their payment status (PAID/PENDING) anytime.\n"
+            "- Worker Attendance & Payment Statement: Admin and workers can download official PDF and CSV statement reports from joining to current date.\n"
+            "- Grievances & Complaints: Workers can file workplace complaints directly via the portal. On-site Supervisors investigate and log actions, while HR Administration oversees resolution."
         )
     },
     {
@@ -93,10 +100,22 @@ COMPANY_KNOWLEDGE_DOCS = [
         "title": "Supervisor Portal & Field Responsibilities",
         "content": (
             "Supervisor Role & Portal Guide:\n"
-            "- Registration: Supervisors register at /supervisor/register with company assignment, location, and geofence coordinates.\n"
-            "- Verification: Must be approved and activated by Prashant Group HR Admin before logging in.\n"
+            "- Registration: Supervisors register at /register/supervisor with company assignment, location, and geofence coordinates.\n"
+            "- Approval: Requires approval and activation by Prashant Group HR Admin before access is granted.\n"
             "- Responsibilities: GPS-verified worker attendance marking, resolving worker site grievances, "
-            "coordinating shift rostering, and reporting field incidents to HR Administration."
+            "shift rostering, and field coordination with client companies."
+        )
+    },
+    {
+        "id": "ev_solutions",
+        "title": "Prashant Group Electric Vehicle (EV) Solutions",
+        "content": (
+            "Prashant Group India Electric Vehicle Division:\n"
+            "- Focus: Sustainable, eco-friendly electric 3-wheelers for passenger transit and commercial cargo logistics.\n"
+            "- Categories: L3 and L5 passenger & cargo models.\n"
+            "- High-Capacity Variants: L5N commercial cargo model equipped with 5.5 ft and 6.0 ft heavy-duty load trays.\n"
+            "- Manufacturing Facility: Baramati MIDC, Pune, Maharashtra 413133.\n"
+            "- Inquiries: Contact +91 95454 58624 or email info@prashantgroupindia.in."
         )
     }
 ]
@@ -147,8 +166,8 @@ def ask_company_assistant(db: Session, message: str, role: Optional[str] = None)
     context = _retrieve_relevant_knowledge(clean_msg, db)
     groq_key = getattr(settings, "GROQ_API_KEY", "") or os.environ.get("GROQ_API_KEY", "")
 
-    system_prompt = f"""You are 'Prashant AI', the official AI assistant and recruitment navigator for Prashant Group Industrial Manpower Solutions.
-Your goal is to assist website visitors, candidates, workers, and supervisors with company information, recruitment guidance, job recommendations, and platform walkthroughs.
+    system_prompt = f"""You are 'Prashant AI', the official AI assistant and recruitment navigator for Prashant Group India (Official Portal: https://prashantgroupindia.in/).
+Your goal is to assist website visitors, candidates, workers, and supervisors with official company information, recruitment guidance, job recommendations, and platform walkthroughs.
 
 CONTEXT INFORMATION:
 {context}
@@ -157,11 +176,12 @@ USER ROLE: {role or 'Visitor / Job Seeker'}
 
 GUIDELINES:
 1. Greet courteously and provide clear, encouraging, structured guidance.
-2. If the user asks about open jobs or recommendations, suggest suitable roles based on their qualifications or show active vacancies from the context.
-3. If the user asks about company history, clients, or locations, answer accurately using the context.
-4. If the user asks how to apply or use the system, give clear numbered steps (Register -> KYC Upload -> Apply -> Interview -> Offer Letter).
-5. Always keep a professional, helpful tone.
-6. If the question is outside Prashant Group's scope, politely guide them back to workforce services.
+2. Official Website reference: When appropriate, cite or link to the official company website (https://prashantgroupindia.in/).
+3. Highlight Prashant Group's core dual divisions: (A) Industrial Manpower & Staffing Solutions (Prashant Manpower Solutions Pvt. Ltd.) and (B) Sustainable Electric Vehicle Solutions (L3/L5 passenger & cargo 3-wheelers manufactured at Baramati MIDC).
+4. If the user asks about open jobs or recommendations, suggest suitable roles based on their qualifications or show active vacancies from the database context.
+5. If the user asks about company background, clients, or locations, answer accurately using the official context (Head Office: Dange Chowk, Thergaon, Pune; Facility: Baramati MIDC; Contact: +91 95454 58624 / +91 9922475940; Email: info@prashantgroupindia.in).
+6. If the user asks how to apply or use the system, give clear numbered steps (Register -> KYC Upload -> Apply -> Interview -> Offer Letter).
+7. Always maintain a professional, helpful corporate tone.
 """
 
     if groq_key:
@@ -228,22 +248,33 @@ def _smart_offline_rag_reply(query: str, context: str) -> str:
     
     if any(k in q for k in ["about", "company", "what is prashant group", "who are you", "history"]):
         return (
-            "### About Prashant Group\n\n"
-            "**Prashant Group** is a premier industrial manpower solutions provider based in Maharashtra, India. "
-            "We have empowered **over 10,000+ workers** by placing them in reputable multinational and national enterprises.\n\n"
-            "**Key Highlights:**\n"
-            "- **Major Clients:** Amazon India, Flipkart Logistics, Tata Motors, Mahindra, Bajaj Auto, DHL, and Reliance Retail.\n"
-            "- **Service Clusters:** Pune, Chakan, Talegaon, Ranjangaon, Mumbai, Bhiwandi, Karad, and Satara.\n"
-            "- **Specialization:** Sourcing, KYC screening, deployment, GPS-verified attendance, and transparent payroll management."
+            "### About Prashant Group India\n\n"
+            "**Prashant Group** (Official Website: [prashantgroupindia.in](https://prashantgroupindia.in/)) "
+            "is a prominent industrial solutions enterprise headquartered in Pune, Maharashtra.\n\n"
+            "**Key Divisions & Strengths:**\n"
+            "- **Industrial Manpower & Staffing:** Complete recruitment, background verification, and workforce management through *Prashant Manpower Solutions Pvt. Ltd.*, *Aayush Manpower Solutions*, and *Sandeep Transport & Security Services*.\n"
+            "- **Sustainable EV Solutions:** Manufacturing innovative electric 3-wheelers (L3 and L5 passenger and cargo categories, including L5N variants) at Baramati MIDC, Pune.\n"
+            "- **Major Corporate Clients:** Amazon India, Flipkart Logistics, Tata Motors, Mahindra, Bajaj Auto, DHL Supply Chain, and Reliance Retail.\n"
+            "- **Regional Presence:** Pune, Chakan, Talegaon, Ranjangaon, Mumbai, Bhiwandi, Karad, and Satara."
+        )
+
+    if any(k in q for k in ["ev", "electric", "vehicle", "auto", "cargo"]):
+        return (
+            "### Prashant Group Electric Vehicle (EV) Solutions\n\n"
+            "Prashant Group manufactures sustainable electric 3-wheeler vehicles engineered for transit and commercial logistics:\n"
+            "- **Vehicle Categories:** L3 & L5 Passenger and Cargo variants.\n"
+            "- **High-Capacity Cargo:** L5N heavy-duty model with 5.5 ft and 6.0 ft loading trays.\n"
+            "- **Manufacturing Facility:** Baramati MIDC, Pune, Maharashtra 413133.\n"
+            "- **Official Inquiries:** Call +91 95454 58624 or visit [prashantgroupindia.in](https://prashantgroupindia.in/)."
         )
 
     if any(k in q for k in ["apply", "how to apply", "registration", "register", "join", "process"]):
         return (
             "### How to Apply for Jobs at Prashant Group\n\n"
             "Follow these simple steps to join our workforce:\n\n"
-            "1. **Register Online:** Go to [Register](/register) and enter your details.\n"
+            "1. **Register Online:** Go to [Register](/register) and enter your basic details.\n"
             "2. **Upload KYC Documents:** Upload your **Aadhaar Card**, **PAN Card**, and profile photo (PDF or JPG).\n"
-            "3. **Browse Jobs:** Go to [Browse Jobs](/jobs) to view open vacancies across Amazon, Tata, Flipkart, etc.\n"
+            "3. **Browse Jobs:** Go to [Browse Jobs](/jobs) to view active openings across Amazon, Tata, Flipkart, etc.\n"
             "4. **Submit Application:** Click **Apply Now** on your preferred job role.\n"
             "5. **Interview & Selection:** Our HR will schedule your interview and issue an automated Interview Call Letter.\n"
             "6. **Appointment Letter & Deployment:** Upon selection, you receive your formal Offer Letter and Worker ID badge!"
@@ -270,13 +301,15 @@ def _smart_offline_rag_reply(query: str, context: str) -> str:
             "Visit our [Jobs Page](/jobs) to view active openings and apply immediately!"
         )
 
-    if any(k in q for k in ["contact", "email", "phone", "office", "location"]):
+    if any(k in q for k in ["contact", "email", "phone", "office", "location", "address"]):
         return (
-            "### Contact Prashant Group\n\n"
-            "- **Email:** support@prashantgroupindia.in\n"
-            "- **Helpline Phone:** +91 98765 43210\n"
-            "- **Offices:** Pune, Chakan Industrial Area, Mumbai, and Karad.\n"
-            "- **Contact Form:** You can also submit an inquiry directly at our [Contact Us](/contact) page."
+            "### Official Contact Details — Prashant Group India\n\n"
+            "- **Website:** [prashantgroupindia.in](https://prashantgroupindia.in/)\n"
+            "- **Pune Corporate Office:** Office No. 217, Metropol Building, Second Floor, Dange Chowk, Thergaon, Pune – 411033, Maharashtra.\n"
+            "- **Baramati Facility:** Baramati MIDC, Pune, Maharashtra 413133.\n"
+            "- **Helpline / WhatsApp:** +91 95454 58624 | +91 9922475940 | +91 9595362611\n"
+            "- **Email:** info@prashantgroupindia.in | md@prashantgroupindia.in\n"
+            "- **Working Hours:** Monday – Saturday, 09:00 AM – 08:00 PM."
         )
 
     return (

@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     # Company Details (used in emails & PDF letterhead)
     COMPANY_NAME: str = "Prashant Group"
     COMPANY_TAGLINE: str = "Industrial Manpower Solutions"
-    COMPANY_PHONE: str = "+91 9922475940 | +91 9595362611"
+    COMPANY_PHONE: str = "+91 95454 58624 | +91 9922475940 | +91 9595362611"
     COMPANY_EMAIL: str = "info@prashantgroupindia.in"
     COMPANY_WEBSITE: str = "www.prashantgroupindia.in"
     COMPANY_ADDRESS: str = "Office No 217, Metropol Building, Second Floor, Dange Chowk, Thergaon, Pune – 411033, Maharashtra"
