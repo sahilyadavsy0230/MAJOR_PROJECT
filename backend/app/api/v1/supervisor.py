@@ -29,11 +29,26 @@ async def register_supervisor(
     address: str = Form(None),
     db: Session = Depends(get_db)
 ):
-    if db.query(User).filter(User.email == email.strip()).first():
+    digits = "".join(ch for ch in str(phone) if ch.isdigit())
+    if len(digits) < 10:
+        raise HTTPException(status_code=400, detail="Please enter a valid 10-digit mobile number")
+    clean_phone = digits[-10:]
+
+    if db.query(User).filter(
+        or_(
+            User.phone == clean_phone,
+            User.phone == f"+91{clean_phone}",
+            User.phone == f"91{clean_phone}"
+        )
+    ).first():
+        raise HTTPException(status_code=400, detail="An account with this mobile number is already registered")
+
+    if db.query(User).filter(User.email == email.strip().lower()).first():
         raise HTTPException(status_code=400, detail="An account with this email address is already registered")
 
     user = User(
-        email=email.strip(),
+        phone=clean_phone,
+        email=email.strip().lower(),
         hashed_password=get_password_hash(password),
         role=UserRole.SUPERVISOR,
         is_active=False,  # strictly inactive until approved by Prashant Group admin

@@ -33,7 +33,7 @@ COMPANY_KNOWLEDGE_DOCS = [
             "manufactured at Baramati MIDC, Pune.\n"
             "Official Head Office: Office No. 217, Metropol Building, Second Floor, Dange Chowk, Thergaon, Pune – 411033, Maharashtra.\n"
             "EV Facility: Baramati MIDC, Pune, Maharashtra 413133.\n"
-            "Official Contact: Phone / WhatsApp: +91 95454 58624, +91 9922475940, +91 9595362611. "
+            "Official Contact: Phone / Helpline: +91 95454 58624, +91 9922475940, +91 9595362611. "
             "Email: info@prashantgroupindia.in, md@prashantgroupindia.in. Website: https://prashantgroupindia.in/.\n"
             "Working Hours: Monday to Saturday, 09:00 AM – 08:00 PM."
         )
@@ -117,6 +117,21 @@ COMPANY_KNOWLEDGE_DOCS = [
             "- Manufacturing Facility: Baramati MIDC, Pune, Maharashtra 413133.\n"
             "- Inquiries: Contact +91 95454 58624 or email info@prashantgroupindia.in."
         )
+    },
+    {
+        "id": "mobile_first_and_multilingual",
+        "title": "Mobile-First Login, SMS Letter Dispatch & Marathi Multilingual Portal",
+        "content": (
+            "Prashant Group Mobile-First & Multilingual Capabilities:\n"
+            "- Mobile Number Login (Email Optional): Designed for industrial candidates and workers who may not have email IDs. "
+            "Registration requires only a valid 10-digit mobile number and password. Providing an email is completely optional.\n"
+            "- Sign in using Mobile Number: Candidates and workers log into the portal directly using their 10-digit mobile number and password.\n"
+            "- SMS Document Dispatch: All formal Interview Call Letters and Appointment/Offer Letters are sent directly to the candidate's "
+            "mobile number via cellular SMS, with an official letterhead PDF download link. If an email is provided, letters are also emailed.\n"
+            "- Marathi (मराठी) & English Bilingual Support: The portal features full Marathi and English localization with a one-click language toggle. "
+            "HR Administrators can choose whether to generate letters and SMS text in Marathi (स्थानिक प्रादेशिक) or English (Corporate).\n"
+            "- Multilingual AI Assistant: You can chat with our AI assistant in Marathi (मराठी) or English, and receive authentic guidance."
+        )
     }
 ]
 
@@ -181,9 +196,38 @@ GUIDELINES:
 4. If the user asks about open jobs or recommendations, suggest suitable roles based on their qualifications or show active vacancies from the database context.
 5. If the user asks about company background, clients, or locations, answer accurately using the official context (Head Office: Dange Chowk, Thergaon, Pune; Facility: Baramati MIDC; Contact: +91 95454 58624 / +91 9922475940; Email: info@prashantgroupindia.in).
 6. If the user asks how to apply or use the system, give clear numbered steps (Register -> KYC Upload -> Apply -> Interview -> Offer Letter).
-7. Always maintain a professional, helpful corporate tone.
+7. Mobile-First & SMS Dispatch: Explain that workers only need a 10-digit mobile number and password to register and login (email is optional), and all letters are sent via SMS.
+8. Multilingual Support: If the user addresses you in Marathi (मराठी) or asks for Marathi, respond fluently and politely in Marathi (मराठी).
+9. Always maintain a professional, helpful corporate tone.
 """
 
+    # Priority 1: LangChain LCEL RAG Chain
+    try:
+        from backend.app.services.langchain_service import execute_langchain_rag_chat
+        lc_res = execute_langchain_rag_chat(
+            user_message=clean_msg,
+            context=context,
+            user_role=role,
+            system_instructions=system_prompt
+        )
+        if lc_res.get("success") and lc_res.get("answer"):
+            actions = [
+                {"label": "Browse Open Jobs", "url": "/jobs"},
+                {"label": "Register Online", "url": "/register"},
+                {"label": "Contact Pune Office", "url": "/contact"}
+            ]
+            return {
+                "answer": lc_res["answer"],
+                "response": lc_res["answer"],
+                "suggested_actions": actions,
+                "role": role or "Visitor",
+                "source": "langchain_rag_groq",
+                "framework": "langchain"
+            }
+    except Exception as lc_err:
+        logger.warning(f"LangChain RAG service error: {lc_err}")
+
+    # Priority 2: Direct Groq SDK Fallback
     if groq_key:
         models_to_try = [
             getattr(settings, "GROQ_MODEL", None) or "qwen/qwen3.8-27b",
@@ -307,7 +351,7 @@ def _smart_offline_rag_reply(query: str, context: str) -> str:
             "- **Website:** [prashantgroupindia.in](https://prashantgroupindia.in/)\n"
             "- **Pune Corporate Office:** Office No. 217, Metropol Building, Second Floor, Dange Chowk, Thergaon, Pune – 411033, Maharashtra.\n"
             "- **Baramati Facility:** Baramati MIDC, Pune, Maharashtra 413133.\n"
-            "- **Helpline / WhatsApp:** +91 95454 58624 | +91 9922475940 | +91 9595362611\n"
+            "- **Helpline / Phone:** +91 95454 58624 | +91 9922475940 | +91 9595362611\n"
             "- **Email:** info@prashantgroupindia.in | md@prashantgroupindia.in\n"
             "- **Working Hours:** Monday – Saturday, 09:00 AM – 08:00 PM."
         )

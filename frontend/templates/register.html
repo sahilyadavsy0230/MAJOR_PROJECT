@@ -35,13 +35,15 @@
                 </div>
 
                 <div class="col-md-6">
-                  <label class="pg-form-label">Mobile Number *</label>
-                  <input type="tel" name="phone" class="pg-input" placeholder="10-digit number" required>
+                  <label class="pg-form-label" data-i18n="reg_phone_label">Mobile Number * (Mandatory for Login & SMS)</label>
+                  <input type="tel" name="phone" class="pg-input" placeholder="10-digit number" data-i18n-placeholder="reg_phone_placeholder" required pattern="[0-9]{10}">
+                  <small style="font-size:11px; color:var(--coral);"><i class="bi bi-shield-check me-1"></i>Used for Portal Login & SMS notifications</small>
                 </div>
 
                 <div class="col-md-6">
-                  <label class="pg-form-label">Email Address *</label>
-                  <input type="email" name="email" class="pg-input" placeholder="e.g. rahul@gmail.com" required>
+                  <label class="pg-form-label" data-i18n="reg_email_label">Email Address (Optional / ऐच्छिक)</label>
+                  <input type="email" name="email" class="pg-input" placeholder="e.g. rahul@gmail.com (Optional)" data-i18n-placeholder="reg_email_placeholder">
+                  <small style="font-size:11px; color:var(--ink-60);" data-i18n="reg_email_note">Optional: If you don't have an email, leave empty. Updates are sent via SMS.</small>
                 </div>
 
                 <div class="col-md-6">

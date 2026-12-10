@@ -32,11 +32,50 @@ DARK50  = colors.HexColor("#8A9BA5")
 
 
 # ─────────────────────────────────────────────────────────────
-#  SHARED HELPERS
+#  SHARED HELPERS & FONT INITIALIZATION
 # ─────────────────────────────────────────────────────────────
 
-def _styles():
+DEV_FONT_REG = None
+DEV_FONT_BOLD = None
+
+def _init_devanagari_fonts():
+    """Register Devanagari TTF fonts for Marathi rendering."""
+    global DEV_FONT_REG, DEV_FONT_BOLD
+    if DEV_FONT_REG:
+        return DEV_FONT_REG, DEV_FONT_BOLD
+    candidates = [
+        (r"C:\Windows\Fonts\mangal.ttf", r"C:\Windows\Fonts\mangalb.ttf"),
+        (r"C:\Windows\Fonts\Nirmala.ttf", r"C:\Windows\Fonts\NirmalaB.ttf"),
+        (r"C:\Windows\Fonts\Aparaj.ttf", r"C:\Windows\Fonts\AparajB.ttf"),
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ]
+    for reg, bold in candidates:
+        if os.path.exists(reg):
+            try:
+                pdfmetrics.registerFont(TTFont("DevanagariReg", reg))
+                DEV_FONT_REG = "DevanagariReg"
+                if os.path.exists(bold):
+                    pdfmetrics.registerFont(TTFont("DevanagariBld", bold))
+                    DEV_FONT_BOLD = "DevanagariBld"
+                else:
+                    DEV_FONT_BOLD = "DevanagariReg"
+                return DEV_FONT_REG, DEV_FONT_BOLD
+            except Exception:
+                pass
+    return None, None
+
+
+def _styles(is_marathi: bool = False):
     """Return a dict of ParagraphStyles."""
+    f_reg = "Helvetica"
+    f_bold = "Helvetica-Bold"
+
+    if is_marathi:
+        d_reg, d_bld = _init_devanagari_fonts()
+        if d_reg:
+            f_reg = d_reg
+            f_bold = d_bld or d_reg
+
     return {
         "company_name": ParagraphStyle(
             "company_name",
@@ -54,7 +93,7 @@ def _styles():
         ),
         "letter_title": ParagraphStyle(
             "letter_title",
-            fontName="Helvetica-Bold",
+            fontName=f_bold,
             fontSize=14,
             textColor=INK,
             leading=18,
@@ -63,14 +102,14 @@ def _styles():
         ),
         "ref_line": ParagraphStyle(
             "ref_line",
-            fontName="Helvetica",
+            fontName=f_reg,
             fontSize=9,
             textColor=DARK50,
             leading=13,
         ),
         "body": ParagraphStyle(
             "body",
-            fontName="Helvetica",
+            fontName=f_reg,
             fontSize=10,
             textColor=INK,
             leading=16,
@@ -78,14 +117,14 @@ def _styles():
         ),
         "body_bold": ParagraphStyle(
             "body_bold",
-            fontName="Helvetica-Bold",
+            fontName=f_bold,
             fontSize=10,
             textColor=INK,
             leading=16,
         ),
         "small": ParagraphStyle(
             "small",
-            fontName="Helvetica",
+            fontName=f_reg,
             fontSize=8.5,
             textColor=DARK50,
             leading=13,
@@ -100,14 +139,14 @@ def _styles():
         ),
         "highlight_key": ParagraphStyle(
             "highlight_key",
-            fontName="Helvetica-Bold",
+            fontName=f_bold,
             fontSize=9,
             textColor=INK,
             leading=13,
         ),
         "highlight_val": ParagraphStyle(
             "highlight_val",
-            fontName="Helvetica",
+            fontName=f_reg,
             fontSize=9,
             textColor=INK,
             leading=13,
@@ -184,9 +223,10 @@ def _footer_block(story):
     ))
 
 
-def _detail_table(rows):
+def _detail_table(rows, s=None):
     """Render a two-column details table (key/value pairs)."""
-    s = _styles()
+    if s is None:
+        s = _styles()
     data = [[Paragraph(k, s["highlight_key"]), Paragraph(v, s["highlight_val"])] for k, v in rows]
     t = Table(data, colWidths=[55 * mm, None])
     t.setStyle(TableStyle([
@@ -209,7 +249,7 @@ def _detail_table(rows):
 
 def generate_interview_letter(
     candidate_name: str,
-    candidate_email: str,
+    candidate_email: str | None,
     candidate_phone: str,
     job_role: str,
     company: str,
@@ -218,9 +258,10 @@ def generate_interview_letter(
     interview_venue: str,
     hr_name: str,
     ref_no: str = None,
+    language: str = "en",
 ) -> bytes:
-    """Generate a formal Interview Call Letter PDF. Returns raw bytes."""
-
+    """Generate a formal Interview Call Letter PDF in English or Marathi. Returns raw bytes."""
+    is_mr = (language or "en").lower() == "mr"
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer,
@@ -232,7 +273,7 @@ def generate_interview_letter(
     )
 
     story = []
-    s = _styles()
+    s = _styles(is_marathi=is_mr)
     today = datetime.now().strftime("%d %B %Y")
     ref = ref_no or f"PG/INT/{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
@@ -240,21 +281,24 @@ def generate_interview_letter(
     _header_block(story, s)
 
     # ── Ref & Date row ───────────────────────────────────────
+    ref_label = "संदर्भ क्र (Ref No):" if is_mr else "Ref No:"
+    date_label = "तारीख (Date):" if is_mr else "Date:"
     ref_table = Table(
-        [[Paragraph(f"Ref No: <b>{ref}</b>", s["ref_line"]),
-          Paragraph(f"Date: <b>{today}</b>", ParagraphStyle(
-              "date", fontName="Helvetica", fontSize=9, textColor=DARK50,
+        [[Paragraph(f"{ref_label} <b>{ref}</b>", s["ref_line"]),
+          Paragraph(f"{date_label} <b>{today}</b>", ParagraphStyle(
+              "date", fontName=s["ref_line"].fontName, fontSize=9, textColor=DARK50,
               leading=13, alignment=TA_RIGHT))]],
         colWidths=["50%", "50%"]
     )
     story.append(ref_table)
-    story.append(Spacer(1, 16))
+    story.append(Spacer(1, 14))
 
     # ── Subject banner ───────────────────────────────────────
+    banner_text = "मुलाखत आमंत्रण पत्र / INTERVIEW CALL LETTER" if is_mr else "INTERVIEW CALL LETTER"
     banner = Table(
-        [[Paragraph("INTERVIEW CALL LETTER", ParagraphStyle(
-            "banner", fontName="Helvetica-Bold", fontSize=13, textColor=WHITE,
-            alignment=TA_CENTER, leading=18))]],
+        [[Paragraph(banner_text, ParagraphStyle(
+            "banner", fontName=s["body_bold"].fontName, fontSize=12, textColor=WHITE,
+            alignment=TA_CENTER, leading=16))]],
         colWidths=["100%"], rowHeights=[28]
     )
     banner.setStyle(TableStyle([
@@ -263,65 +307,102 @@ def generate_interview_letter(
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     story.append(banner)
-    story.append(Spacer(1, 16))
+    story.append(Spacer(1, 14))
 
     # ── Salutation & Body ────────────────────────────────────
-    story.append(Paragraph(f"To,", s["body"]))
+    to_label = "प्रति / To," if is_mr else "To,"
+    story.append(Paragraph(to_label, s["body"]))
     story.append(Paragraph(f"<b>{candidate_name}</b>", s["body_bold"]))
-    story.append(Paragraph(f"{candidate_email} | {candidate_phone}", s["small"]))
-    story.append(Spacer(1, 12))
 
-    story.append(Paragraph(
-        f"Dear <b>{candidate_name.split()[0]}</b>,",
-        s["body"]
-    ))
-    story.append(Spacer(1, 8))
-    story.append(Paragraph(
-        f"We are pleased to inform you that your application for the position of "
-        f"<b>{job_role}</b> at <b>{company}</b> has been shortlisted. "
-        f"You are hereby invited for a personal interview as per the details mentioned below:",
-        s["body"]
-    ))
+    contact_bits = [f"मोबाईल / Mob: {candidate_phone}"]
+    if candidate_email and candidate_email.strip():
+        contact_bits.append(f"Email: {candidate_email.strip()}")
+    story.append(Paragraph(" | ".join(contact_bits), s["small"]))
+    story.append(Spacer(1, 10))
+
+    if is_mr:
+        story.append(Paragraph(f"सस्नेह नमस्कार <b>{candidate_name}</b>,", s["body"]))
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(
+            f"आपल्याला कळविण्यास आनंद होत आहे की प्रशांत ग्रुप तर्फे <b>{company}</b> मधील "
+            f"<b>{job_role}</b> या पदाच्या मुलाखतीसाठी आपली निवड (Shortlist) करण्यात आली आहे. "
+            f"आपण खालील तपशिलानुसार निश्चित केलेल्या वेळेवर मुलाखतीसाठी उपस्थित राहावे:",
+            s["body"]
+        ))
+    else:
+        story.append(Paragraph(f"Dear <b>{candidate_name.split()[0]}</b>,", s["body"]))
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(
+            f"We are pleased to inform you that your application for the position of "
+            f"<b>{job_role}</b> at <b>{company}</b> has been shortlisted. "
+            f"You are hereby invited for a personal interview as per the details mentioned below:",
+            s["body"]
+        ))
     story.append(Spacer(1, 12))
 
     # ── Interview Details Table ──────────────────────────────
-    story.append(_detail_table([
-        ("Candidate Name",  candidate_name),
-        ("Position Applied", job_role),
-        ("Client Company",   company),
-        ("Interview Date",   interview_date),
-        ("Interview Time",   interview_time),
-        ("Venue / Location", interview_venue),
-        ("HR Contact",       hr_name),
-    ]))
-    story.append(Spacer(1, 16))
+    if is_mr:
+        details = [
+            ("उमेदवाराचे नाव (Candidate Name)",  candidate_name),
+            ("अर्ज केलेले पद (Position)", job_role),
+            ("कंपनीचे नाव (Client Company)", company),
+            ("मुलाखत तारीख (Date)",   interview_date),
+            ("मुलाखत वेळ (Time)",   interview_time),
+            ("स्थळ / पत्ता (Venue)", interview_venue),
+            ("संपर्क अधिकारी (HR Contact)", hr_name),
+        ]
+    else:
+        details = [
+            ("Candidate Name",  candidate_name),
+            ("Position Applied", job_role),
+            ("Client Company",   company),
+            ("Interview Date",   interview_date),
+            ("Interview Time",   interview_time),
+            ("Venue / Location", interview_venue),
+            ("HR Contact",       hr_name),
+        ]
+    story.append(_detail_table(details, s=s))
+    story.append(Spacer(1, 14))
 
     # ── Instructions ─────────────────────────────────────────
-    story.append(Paragraph("<b>Important Instructions:</b>", s["body_bold"]))
-    story.append(Spacer(1, 6))
-    instructions = [
-        "Please arrive <b>15 minutes before</b> the scheduled interview time.",
-        "Carry this letter along with all <b>original identity documents</b> (Aadhaar, PAN, etc.).",
-        "Bring <b>2 passport-size photographs</b> and all educational/experience certificates.",
-        "Dress formally and present yourself professionally.",
-        f"For any queries, contact us at <b>{settings.COMPANY_EMAIL}</b> or <b>{settings.COMPANY_PHONE}</b>.",
-    ]
+    inst_header = "<b>महत्त्वाच्या सूचना (Important Instructions):</b>" if is_mr else "<b>Important Instructions:</b>"
+    story.append(Paragraph(inst_header, s["body_bold"]))
+    story.append(Spacer(1, 5))
+
+    if is_mr:
+        instructions = [
+            "कृपया ठरलेल्या मुलाखतीच्या वेळेच्या <b>१५ मिनिटे अगोदर</b> उपस्थित राहावे.",
+            "हे आमंत्रण पत्र आणि सोबत सर्व <b>मूळ ओळखपत्रे</b> (आधार कार्ड, पॅन कार्ड) सोबत आणावीत.",
+            "सोबत <b>२ पासपोर्ट आकाराचे फोटो</b> व शैक्षणिक/अनुभव प्रमाणपत्रे आणावीत.",
+            "मुलाखतीसाठी योग्य आणि औपचारिक वेशात उपस्थित राहावे.",
+            f"काही अडचण असल्यास त्वरित संपर्क साधावा: <b>{settings.COMPANY_PHONE}</b> | <b>{settings.COMPANY_EMAIL}</b>",
+        ]
+    else:
+        instructions = [
+            "Please arrive <b>15 minutes before</b> the scheduled interview time.",
+            "Carry this letter along with all <b>original identity documents</b> (Aadhaar, PAN, etc.).",
+            "Bring <b>2 passport-size photographs</b> and all educational/experience certificates.",
+            "Dress formally and present yourself professionally.",
+            f"For any queries, contact us at <b>{settings.COMPANY_EMAIL}</b> or <b>{settings.COMPANY_PHONE}</b>.",
+        ]
+
     for i, inst in enumerate(instructions, 1):
         story.append(Paragraph(f"{i}. {inst}", s["body"]))
         story.append(Spacer(1, 3))
 
-    story.append(Spacer(1, 20))
+    story.append(Spacer(1, 16))
 
     # ── Signature block ──────────────────────────────────────
+    closing_lbl = "आपला नम्र (Yours sincerely)," if is_mr else "Yours sincerely,"
     sig_table = Table(
-        [[Paragraph("Yours sincerely,", s["body"]),
+        [[Paragraph(closing_lbl, s["body"]),
           Paragraph("For Office Use Only", ParagraphStyle(
               "ofu", fontName="Helvetica", fontSize=8, textColor=DARK50,
               alignment=TA_RIGHT, leading=12))]],
         colWidths=["60%", "40%"]
     )
     story.append(sig_table)
-    story.append(Spacer(1, 30))
+    story.append(Spacer(1, 24))
 
     sig2_table = Table(
         [[Paragraph(f"<b>{hr_name}</b>", s["body_bold"]),
@@ -331,7 +412,8 @@ def generate_interview_letter(
         colWidths=["60%", "40%"]
     )
     story.append(sig2_table)
-    story.append(Paragraph("HR Department", s["small"]))
+    dept_lbl = "मानव संसाधन विभाग (HR Department)" if is_mr else "HR Department"
+    story.append(Paragraph(dept_lbl, s["small"]))
     story.append(Paragraph(settings.COMPANY_NAME, ParagraphStyle(
         "cn2", fontName="Helvetica-Bold", fontSize=9, textColor=CORAL, leading=13)))
 
@@ -348,7 +430,7 @@ def generate_interview_letter(
 
 def generate_offer_letter(
     candidate_name: str,
-    candidate_email: str,
+    candidate_email: str | None,
     candidate_phone: str,
     worker_id: str,
     job_role: str,
@@ -358,9 +440,10 @@ def generate_offer_letter(
     salary: str,
     reporting_manager: str = "Supervisor – Prashant Group",
     ref_no: str = None,
+    language: str = "en",
 ) -> bytes:
-    """Generate a formal Appointment / Offer Letter PDF. Returns raw bytes."""
-
+    """Generate a formal Appointment / Offer Letter PDF in English or Marathi. Returns raw bytes."""
+    is_mr = (language or "en").lower() == "mr"
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer,
@@ -372,7 +455,7 @@ def generate_offer_letter(
     )
 
     story = []
-    s = _styles()
+    s = _styles(is_marathi=is_mr)
     today = datetime.now().strftime("%d %B %Y")
     ref = ref_no or f"PG/OFR/{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
@@ -380,21 +463,24 @@ def generate_offer_letter(
     _header_block(story, s)
 
     # ── Ref & Date ───────────────────────────────────────────
+    ref_label = "संदर्भ क्र (Ref No):" if is_mr else "Ref No:"
+    date_label = "तारीख (Date):" if is_mr else "Date:"
     ref_table = Table(
-        [[Paragraph(f"Ref No: <b>{ref}</b>", s["ref_line"]),
-          Paragraph(f"Date: <b>{today}</b>", ParagraphStyle(
-              "date", fontName="Helvetica", fontSize=9, textColor=DARK50,
+        [[Paragraph(f"{ref_label} <b>{ref}</b>", s["ref_line"]),
+          Paragraph(f"{date_label} <b>{today}</b>", ParagraphStyle(
+              "date", fontName=s["ref_line"].fontName, fontSize=9, textColor=DARK50,
               leading=13, alignment=TA_RIGHT))]],
         colWidths=["50%", "50%"]
     )
     story.append(ref_table)
-    story.append(Spacer(1, 16))
+    story.append(Spacer(1, 14))
 
     # ── Subject banner ───────────────────────────────────────
+    banner_text = "नियुक्ती व निवड पत्र / APPOINTMENT LETTER" if is_mr else "APPOINTMENT / OFFER LETTER"
     banner = Table(
-        [[Paragraph("APPOINTMENT / OFFER LETTER", ParagraphStyle(
-            "banner2", fontName="Helvetica-Bold", fontSize=13, textColor=WHITE,
-            alignment=TA_CENTER, leading=18))]],
+        [[Paragraph(banner_text, ParagraphStyle(
+            "banner2", fontName=s["body_bold"].fontName, fontSize=12, textColor=WHITE,
+            alignment=TA_CENTER, leading=16))]],
         colWidths=["100%"], rowHeights=[28]
     )
     banner.setStyle(TableStyle([
@@ -403,102 +489,150 @@ def generate_offer_letter(
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     story.append(banner)
-    story.append(Spacer(1, 16))
+    story.append(Spacer(1, 14))
 
     # ── Address block ────────────────────────────────────────
-    story.append(Paragraph("To,", s["body"]))
+    to_label = "प्रति / To," if is_mr else "To,"
+    story.append(Paragraph(to_label, s["body"]))
     story.append(Paragraph(f"<b>{candidate_name}</b>", s["body_bold"]))
-    story.append(Paragraph(f"{candidate_email} | {candidate_phone}", s["small"]))
-    story.append(Spacer(1, 12))
+
+    contact_bits = [f"मोबाईल / Mob: {candidate_phone}"]
+    if candidate_email and candidate_email.strip():
+        contact_bits.append(f"Email: {candidate_email.strip()}")
+    story.append(Paragraph(" | ".join(contact_bits), s["small"]))
+    story.append(Spacer(1, 10))
 
     # ── Opening ──────────────────────────────────────────────
-    story.append(Paragraph(
-        f"Dear <b>{candidate_name.split()[0]}</b>,",
-        s["body"]
-    ))
-    story.append(Spacer(1, 8))
-    story.append(Paragraph(
-        f"We are delighted to offer you the position of <b>{job_role}</b> at "
-        f"<b>{company}</b>, arranged through <b>{settings.COMPANY_NAME}</b>. "
-        f"This letter confirms your appointment on the terms and conditions stated herein.",
-        s["body"]
-    ))
+    if is_mr:
+        story.append(Paragraph(f"हार्दिक अभिनंदन <b>{candidate_name}</b>,", s["body"]))
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(
+            f"प्रशांत ग्रुप द्वारे आपली <b>{company}</b> येथे <b>{job_role}</b> या पदावर यशस्वीरित्या "
+            f"नियुक्ती करण्यात आली आहे. हे पत्र आपल्या नियुक्तीच्या अटी व शर्तींची पुष्टी करते.",
+            s["body"]
+        ))
+    else:
+        story.append(Paragraph(f"Dear <b>{candidate_name.split()[0]}</b>,", s["body"]))
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(
+            f"We are delighted to offer you the position of <b>{job_role}</b> at "
+            f"<b>{company}</b>, arranged through <b>{settings.COMPANY_NAME}</b>. "
+            f"This letter confirms your appointment on the terms and conditions stated herein.",
+            s["body"]
+        ))
     story.append(Spacer(1, 12))
 
     # ── Worker ID highlight strip ─────────────────────────────
+    wid_label = "कामगार आयडी\nWORKER ID" if is_mr else "WORKER ID"
     wid_strip = Table(
-        [[Paragraph("WORKER ID", ParagraphStyle(
-              "wid_lbl", fontName="Helvetica-Bold", fontSize=8, textColor=CORAL,
-              alignment=TA_CENTER, leading=12)),
+        [[Paragraph(wid_label, ParagraphStyle(
+              "wid_lbl", fontName=s["body_bold"].fontName, fontSize=8, textColor=CORAL,
+              alignment=TA_CENTER, leading=11)),
           Paragraph(f"<b>{worker_id}</b>", ParagraphStyle(
               "wid_val", fontName="Helvetica-Bold", fontSize=18, textColor=INK,
               alignment=TA_CENTER, leading=22))]],
-        colWidths=[35 * mm, None]
+        colWidths=[40 * mm, None]
     )
     wid_strip.setStyle(TableStyle([
         ("BACKGROUND",    (0, 0), (0, 0), PEACH),
         ("BACKGROUND",    (1, 0), (1, 0), LIGHT),
         ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 12),
+        ("TOPPADDING",    (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 10),
         ("GRID",          (0, 0), (-1, -1), 0.5, colors.HexColor("#E0E5E8")),
     ]))
     story.append(wid_strip)
     story.append(Spacer(1, 12))
 
     # ── Appointment Details ───────────────────────────────────
-    story.append(Paragraph("<b>Appointment Details:</b>", s["body_bold"]))
+    apt_title = "<b>नियुक्तीचा तपशील (Appointment Details):</b>" if is_mr else "<b>Appointment Details:</b>"
+    story.append(Paragraph(apt_title, s["body_bold"]))
     story.append(Spacer(1, 6))
-    story.append(_detail_table([
-        ("Worker ID",          worker_id),
-        ("Full Name",          candidate_name),
-        ("Position / Role",    job_role),
-        ("Client Company",     company),
-        ("Arranged By",        settings.COMPANY_NAME),
-        ("Date of Joining",    joining_date),
-        ("Shift",              shift),
-        ("CTC / Salary",       salary if salary else "As per company norms"),
-        ("Reporting Manager",  reporting_manager),
-    ]))
-    story.append(Spacer(1, 16))
+
+    if is_mr:
+        apt_details = [
+            ("कामगार आयडी (Worker ID)", worker_id),
+            ("पूर्ण नाव (Full Name)", candidate_name),
+            ("पद / काम (Designation)", job_role),
+            ("कंपनी (Client Company)", company),
+            ("व्यवस्थापन (Arranged By)", settings.COMPANY_NAME),
+            ("हजर होण्याची तारीख (Joining)", joining_date),
+            ("पाळी (Shift)", shift),
+            ("वेतन / मानधन (Salary)", salary if salary else "कंपनीच्या नियमानुसार"),
+            ("पर्यवेक्षक (Supervisor)", reporting_manager),
+        ]
+    else:
+        apt_details = [
+            ("Worker ID",          worker_id),
+            ("Full Name",          candidate_name),
+            ("Position / Role",    job_role),
+            ("Client Company",     company),
+            ("Arranged By",        settings.COMPANY_NAME),
+            ("Date of Joining",    joining_date),
+            ("Shift",              shift),
+            ("CTC / Salary",       salary if salary else "As per company norms"),
+            ("Reporting Manager",  reporting_manager),
+        ]
+    story.append(_detail_table(apt_details, s=s))
+    story.append(Spacer(1, 14))
 
     # ── Terms & Conditions ───────────────────────────────────
-    story.append(Paragraph("<b>Terms &amp; Conditions:</b>", s["body_bold"]))
+    terms_title = "<b>अटी व शर्ती (Terms &amp; Conditions):</b>" if is_mr else "<b>Terms &amp; Conditions:</b>"
+    story.append(Paragraph(terms_title, s["body_bold"]))
     story.append(Spacer(1, 6))
-    terms = [
-        "This appointment is subject to successful verification of all original documents submitted.",
-        "The employee must report to the client company on the specified joining date with all original certificates.",
-        "Attendance, salary disbursement, and welfare shall be managed through Prashant Group.",
-        "Any grievance or work-related complaint must be formally reported to the assigned Prashant Group Supervisor.",
-        "This letter does not constitute a permanent employment contract with Prashant Group India.",
-        "Employment terms may be revised based on client company policies and mutual agreement.",
-    ]
+
+    if is_mr:
+        terms = [
+            "ही नियुक्ती सादर केलेल्या सर्व मूळ कागदपत्रांच्या पडताळणीवर अवलंबून आहे.",
+            "कर्मचाऱ्याने नमूद केलेल्या तारखेला मूळ ओळखपत्रांसह कामाच्या ठिकाणी वेळेवर हजर राहावे.",
+            "रोजची हजेरी आणि वेतन वितरण प्रशांत ग्रुपच्या डिजिटल प्रणालीद्वारे व्यवस्थापित केले जाईल.",
+            "कामाच्या ठिकाणी कोणतीही अडचण किंवा तक्रार असल्यास नियुक्त पर्यवेक्षकाकडे नोंदवावी.",
+            "हे पत्र प्रशांत ग्रुप सोबत थेट कायमस्वरूपी नोकरीचा करार मानले जाणार नाही.",
+        ]
+    else:
+        terms = [
+            "This appointment is subject to successful verification of all original documents submitted.",
+            "The employee must report to the client company on the specified joining date with all original certificates.",
+            "Attendance, salary disbursement, and welfare shall be managed through Prashant Group.",
+            "Any grievance or work-related complaint must be formally reported to the assigned Prashant Group Supervisor.",
+            "This letter does not constitute a permanent employment contract with Prashant Group India.",
+        ]
+
     for i, term in enumerate(terms, 1):
         story.append(Paragraph(f"{i}. {term}", s["body"]))
         story.append(Spacer(1, 3))
 
-    story.append(Spacer(1, 16))
+    story.append(Spacer(1, 14))
 
     # ── Acceptance ───────────────────────────────────────────
-    story.append(Paragraph(
-        "We look forward to welcoming you to our workforce. "
-        "Please acknowledge your acceptance of this offer by reporting on the joining date. "
-        f"For any queries, contact us at <b>{settings.COMPANY_EMAIL}</b>.",
-        s["body"]
-    ))
-    story.append(Spacer(1, 20))
+    if is_mr:
+        story.append(Paragraph(
+            f"प्रशांत ग्रुप परिवारात आपले मनःपूर्वक स्वागत! "
+            f"काही अडचण असल्यास संपर्क साधावा: <b>{settings.COMPANY_PHONE}</b> | <b>{settings.COMPANY_EMAIL}</b>",
+            s["body"]
+        ))
+    else:
+        story.append(Paragraph(
+            "We look forward to welcoming you to our workforce. "
+            "Please acknowledge your acceptance of this offer by reporting on the joining date. "
+            f"For any queries, contact us at <b>{settings.COMPANY_EMAIL}</b>.",
+            s["body"]
+        ))
+    story.append(Spacer(1, 18))
 
     # ── Signature ────────────────────────────────────────────
+    auth_lbl = "अधिकृत स्वाक्षरी (Authorised Signatory)" if is_mr else "Authorised Signatory"
+    ack_lbl = "कर्मचाऱ्याची स्वाक्षरी (Employee Ack)" if is_mr else "Employee Acknowledgement"
     sig_table = Table(
-        [[Paragraph("Authorised Signatory", s["small"]),
-          Paragraph("Employee Acknowledgement", ParagraphStyle(
+        [[Paragraph(auth_lbl, s["small"]),
+          Paragraph(ack_lbl, ParagraphStyle(
               "ack", fontName="Helvetica", fontSize=8, textColor=DARK50,
               alignment=TA_RIGHT, leading=12))]],
         colWidths=["50%", "50%"]
     )
     story.append(sig_table)
-    story.append(Spacer(1, 28))
+    story.append(Spacer(1, 24))
 
     sig2_table = Table(
         [[Paragraph("<b>HR Department</b>", s["body_bold"]),

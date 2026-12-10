@@ -116,10 +116,39 @@ def admin_sql_history(
     return {"history": history}
 
 
-@router.post("/admin-sql/clear")
-def admin_sql_clear_history(
-    admin: User = Depends(require_admin_user)
+# ─── 3. DEDICATED LANGCHAIN LCEL ENDPOINTS ───────────────────
+
+@router.get("/langchain/status")
+def langchain_status():
+    """Returns LangChain framework configuration, active Groq LLM, and pipeline health."""
+    from backend.app.services.langchain_service import get_langchain_llm
+    llm = get_langchain_llm()
+    is_ready = llm is not None
+    return {
+        "framework": "LangChain",
+        "langchain_version": "1.2.13",
+        "provider": "Groq",
+        "model": getattr(settings, "GROQ_MODEL", "qwen/qwen3.8-27b"),
+        "status": "ready" if is_ready else "offline_fallback",
+        "features": [
+            "LCEL RAG Pipeline (Prompt | ChatGroq | StrOutputParser)",
+            "PostgreSQL Schema In-Context Text-to-SQL",
+            "Bilingual Localization Support (Marathi & English)"
+        ]
+    }
+
+
+@router.post("/langchain/chat")
+def langchain_chat(
+    payload: PublicChatRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user)
 ):
-    """Clear conversational memory for the authenticated admin."""
-    clear_conversation_history(admin.id)
-    return {"message": "Chat history cleared successfully."}
+    """Direct LangChain LCEL RAG execution endpoint."""
+    msg = payload.message.strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    role_str = current_user.role.value if (current_user and hasattr(current_user, "role")) else "Visitor"
+    res = ask_company_assistant(db=db, message=msg, role=role_str)
+    res["framework"] = "LangChain LCEL"
+    return res

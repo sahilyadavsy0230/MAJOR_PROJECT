@@ -9,8 +9,8 @@
         
         <div class="text-center mb-4 fade-up">
           <div class="logo-mark mx-auto mb-3" style="width: 44px; height: 44px; font-size: 26px; border-radius: 10px;">P</div>
-          <h1 style="font-size: clamp(2.2rem, 4vw, 3rem); margin-bottom: 0.5rem;">Welcome <em>Back</em></h1>
-          <p style="color: var(--ink-60); font-size: 15px;">Sign in to access your dashboard and manage applications.</p>
+          <h1 style="font-size: clamp(2.2rem, 4vw, 3rem); margin-bottom: 0.5rem;"><span data-i18n="login_welcome_back">Welcome Back</span></h1>
+          <p style="color: var(--ink-60); font-size: 15px;" data-i18n="login_subtitle">Sign in with your mobile number or email to access your portal.</p>
         </div>
 
         <div class="content-card fade-up fade-up-d1" style="padding: 2.5rem; border-radius: var(--radius-lg);">
@@ -18,14 +18,19 @@
 
           <form id="loginForm">
             <div class="mb-3">
-              <label class="pg-form-label">Email Address *</label>
-              <input type="email" id="email" class="pg-input" placeholder="name@company.com or candidate email" required autocomplete="email">
+              <label class="pg-form-label" data-i18n="login_id_label">Mobile Number or Email Address *</label>
+              <div class="d-flex align-items-center" style="position:relative;">
+                <input type="text" id="username" class="pg-input" placeholder="10-digit mobile number or email address" data-i18n-placeholder="login_id_placeholder" required autocomplete="username">
+              </div>
+              <small style="font-size:11.5px; color:var(--ink-60); display:block; margin-top:5px;" data-i18n="login_mobile_note">
+                <i class="bi bi-info-circle text-coral me-1"></i> Workers & candidates can sign in directly using 10-digit mobile number.
+              </small>
             </div>
 
             <div class="mb-4">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <label class="pg-form-label mb-0">Password *</label>
-                <a href="/forgot-password" style="font-size: 12px; color: var(--coral); font-weight: 600; text-decoration: none;">
+                <label class="pg-form-label mb-0" data-i18n="login_pwd_label">Password *</label>
+                <a href="/forgot-password" style="font-size: 12px; color: var(--coral); font-weight: 600; text-decoration: none;" data-i18n="login_forgot_pwd">
                   <i class="bi bi-key me-1"></i>Forgot Password?
                 </a>
               </div>
@@ -33,23 +38,28 @@
             </div>
 
             <button type="submit" id="loginBtn" class="btn-primary w-100" style="width: 100%; justify-content: center; padding: 14px;">
-              <i class="bi bi-box-arrow-in-right"></i> Sign In to Portal
+              <i class="bi bi-box-arrow-in-right"></i> <span data-i18n="login_btn">Sign In to Portal</span>
             </button>
           </form>
 
           <div class="text-center mt-4 pt-3" style="border-top: 1px solid var(--ink-05);">
             <p style="font-size: 14px; color: var(--ink-60); margin-bottom: 0.5rem;">
-              New candidate? <a href="/register" style="color: var(--coral); font-weight: 700;">Create Candidate Account</a>
+              <span data-i18n="login_new_candidate">New candidate?</span> <a href="/register" style="color: var(--coral); font-weight: 700;" data-i18n="login_create_acc">Create Candidate Account</a>
             </p>
             <p style="font-size: 13px; color: var(--ink-60); margin: 0;">
-              Supervisor Registration? <a href="/register/supervisor" style="color: var(--ink); font-weight: 600;">Click Here</a>
+              <span data-i18n="login_supervisor_reg">Supervisor Registration?</span> <a href="/register/supervisor" style="color: var(--ink); font-weight: 600;">Click Here</a>
             </p>
           </div>
 
-          <!-- Demo Admin helper pill -->
+          <!-- Quick Demo helpers -->
           <div class="mt-4 p-3 text-center" style="background: var(--peach); border-radius: var(--radius-sm); border: 1px solid rgba(239,70,35,0.15);">
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--coral); margin-bottom: 4px;">Quick Demo Admin Login</div>
-            <div style="font-size: 12px; color: var(--ink);">admin@prashantgroupindia.in &nbsp;|&nbsp; password: <strong>admin123</strong></div>
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--coral); margin-bottom: 4px;">Quick Demo Sign In</div>
+            <div style="font-size: 12px; color: var(--ink); margin-bottom:3px;">
+              <strong>Admin:</strong> admin@prashantgroupindia.in &nbsp;|&nbsp; pass: <strong>admin123</strong>
+            </div>
+            <div style="font-size: 12px; color: var(--ink);">
+              <strong>Worker (Mobile):</strong> 9876543210 &nbsp;|&nbsp; pass: <strong>worker123</strong>
+            </div>
           </div>
 
         </div>
@@ -66,7 +76,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const alertEl = document.getElementById('loginAlert');
   const btn = document.getElementById('loginBtn');
-  const email = document.getElementById('email').value.trim();
+  const identifier = document.getElementById('username').value.trim();
   const password = document.getElementById('password').value;
 
   alertEl.className = 'pg-alert d-none';
@@ -75,7 +85,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 
   try {
     const params = new URLSearchParams();
-    params.append('username', email);
+    params.append('username', identifier);
     params.append('password', password);
 
     const response = await fetch('/api/v1/auth/login', {

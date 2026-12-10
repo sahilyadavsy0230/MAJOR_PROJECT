@@ -13,7 +13,8 @@ class UserRole(str, enum.Enum):
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
-    email = Column(String, unique=True, index=True, nullable=False)
+    phone = Column(String, unique=True, index=True, nullable=True)  # Mandatory for workers/candidates; primary login key
+    email = Column(String, unique=True, index=True, nullable=True)  # Optional for candidates/workers; required for admin
     hashed_password = Column(String, nullable=False)
     role = Column(Enum(UserRole), default=UserRole.CANDIDATE, nullable=False)
     is_active = Column(Boolean, default=True)

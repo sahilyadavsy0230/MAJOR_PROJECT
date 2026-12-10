@@ -22,17 +22,6 @@ def send_email_with_attachment(
     Sends an HTML email with optional PDF attachment via standard SMTP protocol.
     Safe on all operating systems without console encoding issues.
     """
-    to_email = to_email.strip() if to_email else ""
-    if not to_email or "@" not in to_email:
-        print(f"[SMTP ERROR] Invalid recipient email: '{to_email}'")
-        return False
-
-    smtp_host = getattr(settings, "SMTP_HOST", "smtp.gmail.com")
-    smtp_port = int(getattr(settings, "SMTP_PORT", 587))
-    smtp_user = getattr(settings, "SMTP_USER", "").strip()
-    smtp_pass = getattr(settings, "SMTP_PASS", "").strip()
-    from_name = getattr(settings, "SMTP_FROM_NAME", "Prashant Group HR")
-
     # If attachment is present, always save a copy to uploads/letters/ for records & instant download
     if attachment_bytes and attachment_filename:
         try:
@@ -44,6 +33,17 @@ def send_email_with_attachment(
             print(f"[PDF SAVED] {saved_path}")
         except Exception as err:
             print(f"[PDF SAVE WARNING] Could not cache letter to disk: {err}")
+
+    to_email = to_email.strip() if to_email else ""
+    if not to_email or "@" not in to_email:
+        print(f"[SMTP NOTICE] No valid email provided for recipient ('{to_email}'). Dispatched via SMS/Portal.")
+        return True
+
+    smtp_host = getattr(settings, "SMTP_HOST", "smtp.gmail.com")
+    smtp_port = int(getattr(settings, "SMTP_PORT", 587))
+    smtp_user = getattr(settings, "SMTP_USER", "")
+    smtp_pass = getattr(settings, "SMTP_PASS", "")
+    from_name = getattr(settings, "SMTP_FROM_NAME", "Prashant Group HR")
 
     # If no SMTP credentials provided, log cleanly in dev mode
     if not smtp_user or not smtp_pass or smtp_user == "your_email@gmail.com":

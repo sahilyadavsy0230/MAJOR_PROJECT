@@ -1,17 +1,23 @@
 """
-Text-to-SQL Service with Advanced Multi-Layer SQLGlot & Schema Validation.
+PRASHANT-SQL: Dual-Graph Semantic Schema Linking + AST-Guarded CTE Decomposition
+& Closed-Loop Execution Self-Healing Text-to-SQL Engine.
+
 Architecture:
-  Admin Question -> LLM (Llama 3.3 via Groq) -> SQL Generation ->
-  SQLGlot Syntax Parsing & AST Inspection -> DQL-Only Check ->
-  PostgreSQL Schema & Column Validation -> [Auto-Retry on Error (Max 3)] ->
-  Read-Only PostgreSQL Execution -> LLM Natural Language Response Generation.
+  Admin Question -> Query Complexity & Intent Classifier ->
+  FK Join-Graph BFS Shortest-Path Resolver ->
+  LLM SQL Generation (Groq / LangChain) with Complex PostgreSQL CTE/Window Exemplars ->
+  SQLGlot AST Security & Alias-Aware Schema Compiler ->
+  Read-Only PostgreSQL Execution (SET TRANSACTION READ ONLY) ->
+  [Closed-Loop Self-Healing on AST OR PostgreSQL Runtime Error (Max 3)] ->
+  LLM Natural Language Synthesis + Explainable Pipeline Telemetry.
 """
 
 import os
 import re
 import json
 import logging
-from typing import Dict, Any, List, Tuple, Optional
+from collections import deque
+from typing import Dict, Any, List, Tuple, Optional, Set
 from datetime import datetime, date
 
 import sqlglot
@@ -25,7 +31,7 @@ logger = logging.getLogger("text_to_sql")
 
 # Approved application tables accessible for DQL queries
 APPROVED_TABLES = {
-    "users": ["id", "email", "role", "is_active", "created_at"],
+    "users": ["id", "email", "phone", "role", "is_active", "created_at"],
     "candidate_profiles": [
         "id", "user_id", "full_name", "phone", "dob", "age", "gender",
         "current_address", "permanent_address", "city", "state", "pin_code",
@@ -113,6 +119,136 @@ def add_conversation_turn(user_id: int, question: str, answer: str, sql_query: O
 def clear_conversation_history(user_id: int):
     if user_id in _conversation_memory:
         _conversation_memory[user_id] = []
+
+
+# Foreign-Key Join Graph for automated multi-hop relational path resolution
+SCHEMA_JOIN_GRAPH: Dict[str, List[Tuple[str, str]]] = {
+    "users": [
+        ("candidate_profiles", "users.id = candidate_profiles.user_id"),
+        ("supervisor_profiles", "users.id = supervisor_profiles.user_id"),
+        ("worker_profiles", "users.id = worker_profiles.user_id"),
+        ("documents", "users.id = documents.uploaded_by_user_id"),
+    ],
+    "candidate_profiles": [
+        ("users", "candidate_profiles.user_id = users.id"),
+        ("job_applications", "candidate_profiles.id = job_applications.candidate_id"),
+    ],
+    "supervisor_profiles": [
+        ("users", "supervisor_profiles.user_id = users.id"),
+        ("deployments", "supervisor_profiles.id = deployments.supervisor_id"),
+    ],
+    "jobs": [
+        ("job_applications", "jobs.id = job_applications.job_id"),
+    ],
+    "job_applications": [
+        ("candidate_profiles", "job_applications.candidate_id = candidate_profiles.id"),
+        ("jobs", "job_applications.job_id = jobs.id"),
+        ("interviews", "job_applications.id = interviews.application_id"),
+        ("deployments", "job_applications.id = deployments.application_id"),
+        ("documents", "job_applications.id = documents.application_id"),
+    ],
+    "interviews": [
+        ("job_applications", "interviews.application_id = job_applications.id"),
+    ],
+    "deployments": [
+        ("job_applications", "deployments.application_id = job_applications.id"),
+        ("supervisor_profiles", "deployments.supervisor_id = supervisor_profiles.id"),
+        ("worker_profiles", "deployments.id = worker_profiles.deployment_id"),
+    ],
+    "worker_profiles": [
+        ("users", "worker_profiles.user_id = users.id"),
+        ("deployments", "worker_profiles.deployment_id = deployments.id"),
+        ("attendances", "worker_profiles.id = attendances.worker_id"),
+        ("payrolls", "worker_profiles.id = payrolls.worker_id"),
+        ("complaints", "worker_profiles.id = complaints.worker_id"),
+    ],
+    "attendances": [
+        ("worker_profiles", "attendances.worker_id = worker_profiles.id"),
+    ],
+    "payrolls": [
+        ("worker_profiles", "payrolls.worker_id = worker_profiles.id"),
+    ],
+    "complaints": [
+        ("worker_profiles", "complaints.worker_id = worker_profiles.id"),
+    ],
+    "documents": [
+        ("job_applications", "documents.application_id = job_applications.id"),
+        ("users", "documents.uploaded_by_user_id = users.id"),
+    ],
+    "contact_inquiries": [],
+}
+
+ENTITY_KEYWORDS: Dict[str, List[str]] = {
+    "worker_profiles": ["worker", "workers", "employee", "employees", "staff", "pgw"],
+    "deployments": ["deploy", "deployed", "deployment", "deployments", "company", "companies", "amazon", "flipkart", "tata", "shift", "active", "terminated"],
+    "candidate_profiles": ["candidate", "candidates", "applicant", "applicants", "qualification", "city", "experience", "gender"],
+    "job_applications": ["application", "applications", "applied", "shortlisted", "selected", "rejected", "funnel", "conversion"],
+    "jobs": ["job", "jobs", "vacancy", "vacancies", "opening", "openings", "role", "position"],
+    "interviews": ["interview", "interviews", "scheduled", "hr_name", "venue"],
+    "attendances": ["attendance", "present", "absent", "leave", "half_day", "gps", "check_in", "check_out", "geofence"],
+    "payrolls": ["payroll", "payrolls", "salary", "salaries", "pay", "deduction", "deductions", "net_salary", "basic_salary", "paid"],
+    "complaints": ["complaint", "complaints", "grievance", "grievances", "issue", "unresolved", "escalated"],
+    "supervisor_profiles": ["supervisor", "supervisors", "manager", "area", "approved"],
+    "documents": ["document", "documents", "kyc", "aadhaar", "pan", "verified"],
+    "contact_inquiries": ["inquiry", "inquiries", "contact"],
+    "users": ["user", "users", "account", "accounts", "login", "phone", "email"],
+}
+
+
+def _match_anchor_tables(question: str) -> List[str]:
+    q = question.lower()
+    matched = []
+    for tbl, kws in ENTITY_KEYWORDS.items():
+        if any(re.search(r"\b" + re.escape(kw) + r"\b", q) for kw in kws):
+            matched.append(tbl)
+    return matched
+
+
+def classify_query_complexity(question: str) -> str:
+    """Classify natural language query into complexity tiers for targeted prompting."""
+    q = question.lower()
+    if any(k in q for k in ["rank", "top ", "highest", "lowest", "percentage", "ratio", "rate", "trend", "month-over-month", "compare", "breakdown", "per ", "average", "more than", "greater than", "above", "without", "never"]):
+        if any(k in q for k in ["rank", "top ", "month", "trend", "ratio", "percentage", "compare"]):
+            return "CTE_WINDOW_ANALYTICAL"
+        return "AGGREGATION_GROUPING"
+    matched_tables = _match_anchor_tables(question)
+    if len(matched_tables) >= 2:
+        return "MULTI_HOP_JOIN"
+    return "SIMPLE_LOOKUP"
+
+
+def resolve_join_paths(question: str) -> List[str]:
+    """
+    Use BFS traversal over SCHEMA_JOIN_GRAPH to discover exact minimal multi-hop
+    SQL JOIN clauses connecting all entities implied by the user's question.
+    """
+    anchors = _match_anchor_tables(question)
+    if len(anchors) < 2:
+        return []
+
+    root = anchors[0]
+    discovered_edges: List[str] = []
+    seen_edges: Set[str] = set()
+
+    for target in anchors[1:]:
+        if target == root:
+            continue
+        queue = deque([(root, [])])
+        visited = {root}
+        while queue:
+            curr, path = queue.popleft()
+            if curr == target:
+                for edge_sql in path:
+                    if edge_sql not in seen_edges:
+                        seen_edges.add(edge_sql)
+                        discovered_edges.append(edge_sql)
+                break
+            for nxt, cond in SCHEMA_JOIN_GRAPH.get(curr, []):
+                if nxt not in visited:
+                    visited.add(nxt)
+                    queue.append((nxt, path + [f"{curr} JOIN {nxt} ON {cond}"]))
+
+    return discovered_edges
 
 
 def get_schema_prompt_text() -> str:
@@ -222,41 +358,75 @@ def validate_sql(raw_query: str) -> Tuple[bool, Optional[str], Optional[exp.Expr
         if fname in FORBIDDEN_FUNCTIONS:
             return False, f"Security Violation: Invocation of unsafe database function '{fname}' is forbidden.", None
 
-    # 3. Database Schema Validation (Tables and Columns)
-    referenced_tables = set()
-    for table_exp in parsed.find_all(exp.Table):
-        tname = table_exp.name.lower()
-        if tname:
-            referenced_tables.add(tname)
-            if tname not in APPROVED_TABLES:
-                return False, f"Schema Validation Error: Referenced table '{tname}' does not exist in Prashant Group database. Available tables: {', '.join(sorted(APPROVED_TABLES.keys()))}.", None
+    # 3. Database Schema Validation (CTE-Aware & Alias-Aware)
+    # Collect CTE names and subquery aliases so virtual tables aren't rejected
+    cte_names: Set[str] = set()
+    for cte_exp in parsed.find_all(exp.CTE):
+        if cte_exp.alias_or_name:
+            cte_names.add(cte_exp.alias_or_name.lower())
 
-    # Validate column references
-    # Map all available columns in referenced tables
-    available_cols_in_query = set()
-    for t in referenced_tables:
+    subquery_aliases: Set[str] = set()
+    for sq_exp in parsed.find_all(exp.Subquery):
+        if sq_exp.alias:
+            subquery_aliases.add(sq_exp.alias.lower())
+
+    virtual_tables = cte_names | subquery_aliases
+
+    # Collect all SELECT / CTE / Window column aliases defined in the query
+    defined_aliases: Set[str] = {s.alias.lower() for s in parsed.find_all(exp.Alias) if s.alias}
+    for cte_exp in parsed.find_all(exp.CTE):
+        for col_alias in cte_exp.find_all(exp.Identifier):
+            if isinstance(col_alias.parent, exp.TableAlias):
+                defined_aliases.add(col_alias.name.lower())
+
+    referenced_physical_tables: Set[str] = set()
+    alias_to_physical_table: Dict[str, str] = {}
+
+    for table_exp in parsed.find_all(exp.Table):
+        tname = table_exp.name.lower() if table_exp.name else ""
+        if not tname:
+            continue
+        if tname in virtual_tables:
+            # Virtual CTE reference — map its alias if any
+            if table_exp.alias:
+                alias_to_physical_table[table_exp.alias.lower()] = "__virtual__"
+            alias_to_physical_table[tname] = "__virtual__"
+            continue
+
+        if tname not in APPROVED_TABLES:
+            return False, f"Schema Validation Error: Referenced table '{tname}' does not exist in Prashant Group database. Available tables: {', '.join(sorted(APPROVED_TABLES.keys()))}.", None
+
+        referenced_physical_tables.add(tname)
+        alias_to_physical_table[tname] = tname
+        if table_exp.alias:
+            alias_to_physical_table[table_exp.alias.lower()] = tname
+
+    # Validate column references across physical tables & resolved aliases
+    available_cols_in_query: Set[str] = set()
+    for t in referenced_physical_tables:
         available_cols_in_query.update(APPROVED_TABLES.get(t, []))
     available_cols_in_query.update(["*", "count", "sum", "avg", "min", "max", "null"])
 
-    # If tables were identified, inspect referenced columns
-    if referenced_tables:
+    if referenced_physical_tables:
         for col_exp in parsed.find_all(exp.Column):
             cname = col_exp.name.lower()
-            table_qualifier = col_exp.table.lower() if col_exp.table else None
+            if cname == "*" or cname.isdigit():
+                continue
 
-            if table_qualifier and table_qualifier in APPROVED_TABLES:
-                # Table-qualified column: verify column exists in that specific table
-                if cname not in APPROVED_TABLES[table_qualifier] and cname != "*":
-                    return False, f"Schema Validation Error: Column '{cname}' does not exist in table '{table_qualifier}'. Available columns in '{table_qualifier}': {', '.join(APPROVED_TABLES[table_qualifier])}.", None
-            elif not table_qualifier and cname not in available_cols_in_query and not cname.isdigit():
-                # Unqualified column: check if it matches any column in the referenced tables
-                # Ignore common alias outputs or pseudo-columns
-                matches = [t for t in referenced_tables if cname in APPROVED_TABLES.get(t, [])]
-                if not matches and cname not in ("true", "false", "date", "interval", "null"):
-                    # Check if it might be an alias defined in SELECT
-                    select_aliases = {s.alias.lower() for s in parsed.find_all(exp.Alias) if s.alias}
-                    if cname not in select_aliases:
-                        return False, f"Schema Validation Error: Column '{cname}' does not exist in any of the referenced tables ({', '.join(referenced_tables)}).", None
+            table_qualifier = col_exp.table.lower() if col_exp.table else None
+            if table_qualifier:
+                resolved_tbl = alias_to_physical_table.get(table_qualifier, table_qualifier)
+                if resolved_tbl == "__virtual__":
+                    # Column comes from a CTE or derived subquery; allow
+                    continue
+                if resolved_tbl in APPROVED_TABLES:
+                    if cname not in APPROVED_TABLES[resolved_tbl]:
+                        return False, f"Schema Validation Error: Column '{cname}' does not exist in table '{resolved_tbl}'. Available columns in '{resolved_tbl}': {', '.join(APPROVED_TABLES[resolved_tbl])}.", None
+            else:
+                if cname not in available_cols_in_query and cname not in defined_aliases and cname not in (
+                    "true", "false", "date", "interval", "null", "year", "month", "day", "hour", "minute", "current_date"
+                ):
+                    return False, f"Schema Validation Error: Column '{cname}' does not exist in any of the referenced tables ({', '.join(sorted(referenced_physical_tables))}).", None
 
     return True, None, parsed
 
@@ -304,27 +474,31 @@ def execute_readonly_sql(db: Session, query: str, max_rows: int = 100) -> Tuple[
 
 
 def _generate_sql_with_llm(question: str, history: List[Dict[str, str]], error_feedback: Optional[str] = None) -> str:
-    """Invoke Groq / LangChain Llama 3.3 to generate PostgreSQL query."""
+    """Invoke Groq LLM with FK Join-Graph BFS hints & complex CTE/Window exemplars."""
     groq_key = getattr(settings, "GROQ_API_KEY", "") or os.environ.get("GROQ_API_KEY", "")
     schema_text = get_schema_prompt_text()
+    complexity = classify_query_complexity(question)
+    join_paths = resolve_join_paths(question)
+    join_hint = "\n".join(f"  - {j}" for j in join_paths) if join_paths else "  - Single-table or direct FK lookup"
 
-    system_prompt = f"""You are a PostgreSQL Text-to-SQL assistant for the Prashant Group Management System.
-Your responsibility is to convert natural-language questions into accurate PostgreSQL SELECT queries.
+    system_prompt = f"""You are PRASHANT-SQL, an expert PostgreSQL Text-to-SQL compiler for the Prashant Group Management System.
+Your responsibility is to convert natural-language questions—including complex multi-hop JOINs, CTEs (WITH ... AS), Window Functions (RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG OVER), CASE WHEN, and HAVING clauses—into accurate PostgreSQL SELECT queries.
+
+DETECTED QUERY COMPLEXITY: {complexity}
+RECOMMENDED FK JOIN-GRAPH SHORTEST PATHS:
+{join_hint}
 
 STRICT RULES:
-1. Use only the database schema provided to you.
-2. Never invent table names.
-3. Never invent column names.
-4. Never assume relationships that are not present in the schema.
-5. Generate SELECT queries only.
-6. Never generate INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, or other modification statements.
-7. Never generate multiple SQL statements.
-8. Use correct JOIN conditions based on actual database relationships.
-9. Handle date filters accurately (e.g. today is {date.today().isoformat()}).
-10. Use appropriate aggregate functions (COUNT, SUM, AVG) and GROUP BY.
-11. If a column or table is unavailable, do not guess.
-12. If the question cannot be answered using the available schema, return: SELECT 'UNSUPPORTED' AS status;
-13. Output ONLY the raw SQL query. Do NOT include markdown code blocks, do not include explanations, do not include backticks.
+1. Use only the approved database schema provided below. Never invent tables or columns.
+2. Generate SELECT (or WITH ... SELECT) DQL queries only. Never generate INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, or TRUNCATE.
+3. For complex aggregations, rankings, ratios, or multi-step analytics, prefer clean CTEs (WITH cte_name AS (...)) and PostgreSQL Window Functions.
+4. Always qualify columns with table aliases when joining multiple tables (e.g., d.company, cp.full_name).
+5. Ensure every non-aggregated column in SELECT appears in GROUP BY.
+6. Use NULLIF(denominator, 0) when computing percentages/ratios to prevent division-by-zero errors.
+7. For text numeric fields (like candidate_profiles.expected_salary or jobs.salary), cast safely only when needed using NULLIF(REGEXP_REPLACE(col, '[^0-9.]', '', 'g'), '')::numeric.
+8. Handle date filters accurately (today is {date.today().isoformat()}).
+9. If the question cannot be answered using the available schema, return: SELECT 'UNSUPPORTED' AS status;
+10. Output ONLY the raw SQL query. Do NOT include markdown code blocks, explanations, or backticks.
 
 {schema_text}
 """
@@ -531,39 +705,39 @@ Instructions:
 
 def process_admin_question(db: Session, user_id: int, question: str, max_retries: int = 3) -> Dict[str, Any]:
     """
-    Complete Text-to-SQL Workflow with self-correction retry loop:
-    1. Generate SQL with Llama 3.3
-    2. Validate with SQLGlot AST & Schema
-    3. Auto-retry on error up to max_retries
-    4. Execute safely in read-only mode
-    5. Generate natural-language answer
-    6. Persist to conversational history
+    PRASHANT-SQL Closed-Loop Two-Stage Self-Healing Pipeline:
+    1. Classify query complexity & resolve FK Join-Graph shortest paths (BFS)
+    2. Generate PostgreSQL SQL (supports complex CTEs, Window Functions, Multi-Hop JOINs)
+    3. Validate with SQLGlot AST & Alias-Aware Schema Compiler
+    4. Execute safely in SET TRANSACTION READ ONLY mode
+    5. On AST OR PostgreSQL runtime error, feed exact diagnostic back to LLM (up to max_retries)
+    6. Synthesize Natural Language answer + return explainable pipeline telemetry
     """
     clean_q = question.strip()
     history = get_conversation_history(user_id)
+    complexity = classify_query_complexity(clean_q)
+    join_paths = resolve_join_paths(clean_q)
+
     attempt = 0
     last_error = None
     final_sql = None
     parsed_ast = None
+    cols: List[str] = []
+    rows: List[Dict[str, Any]] = []
+    exec_time = 0
 
     while attempt < max_retries:
         attempt += 1
-        logger.info(f"Text-to-SQL attempt {attempt}/{max_retries} for question: {clean_q}")
-        
-        # Step 1: Generate SQL query
+        logger.info(f"PRASHANT-SQL attempt {attempt}/{max_retries} [{complexity}] for: {clean_q}")
+
+        # Stage 1: Generate SQL query with Join-Graph hints & error feedback
         raw_sql = _generate_sql_with_llm(clean_q, history, error_feedback=last_error)
-        
-        # Step 2: Validate SQL syntax, AST, DQL, and Schema
+
+        # Stage 2: SQLGlot AST + CTE/Alias-Aware Schema Validation
         is_valid, validation_err, ast_tree = validate_sql(raw_sql)
-        
-        if is_valid:
-            final_sql = raw_sql
-            parsed_ast = ast_tree
-            break
-        else:
-            logger.warning(f"Validation failed (Attempt {attempt}): {validation_err}")
-            last_error = validation_err
-            # If critical security violation (non-SELECT), abort without retry
+        if not is_valid:
+            logger.warning(f"AST Validation failed (Attempt {attempt}): {validation_err}")
+            last_error = f"AST/Schema Validation Error: {validation_err}"
             if "DQL Security Violation" in validation_err:
                 return {
                     "success": False,
@@ -578,47 +752,44 @@ def process_admin_question(db: Session, user_id: int, question: str, max_retries
                     "columns": [],
                     "rows": []
                 }
+            continue
+
+        # Stage 3: Execute SQL in Read-Only mode; self-heal on PostgreSQL runtime errors
+        start_t = datetime.now()
+        cols, rows, exec_err = execute_readonly_sql(db, raw_sql)
+        exec_time = int((datetime.now() - start_t).total_seconds() * 1000)
+
+        if not exec_err:
+            final_sql = raw_sql
+            parsed_ast = ast_tree
+            break
+        else:
+            logger.warning(f"PostgreSQL Execution failed (Attempt {attempt}): {exec_err}")
+            last_error = f"PostgreSQL Runtime Error on SQL ({raw_sql}): {exec_err}"
 
     if not final_sql:
         return {
             "success": False,
             "status": "error",
-            "error": f"Failed to generate valid SQL query after {max_retries} attempts: {last_error}",
+            "error": f"Failed after {max_retries} self-healing attempts: {last_error}",
             "sql": None,
             "generated_sql": None,
-            "answer": f"I couldn't generate a valid database query for that question. Reason: {last_error}",
-            "response": f"I couldn't generate a valid database query for that question. Reason: {last_error}",
-            "attempts": attempt,
-            "execution_time_ms": 0,
-            "columns": [],
-            "rows": []
-        }
-
-    # Step 3: Execute SQL in read-only mode
-    start_t = datetime.now()
-    cols, rows, exec_err = execute_readonly_sql(db, final_sql)
-    exec_time = int((datetime.now() - start_t).total_seconds() * 1000)
-
-    if exec_err:
-        return {
-            "success": False,
-            "status": "error",
-            "error": f"Database Execution Error: {exec_err}",
-            "sql": final_sql,
-            "generated_sql": final_sql,
-            "answer": f"The query could not be executed on PostgreSQL: {exec_err}",
-            "response": f"The query could not be executed on PostgreSQL: {exec_err}",
+            "answer": f"I couldn't execute a valid database query for that question. Reason: {last_error}",
+            "response": f"I couldn't execute a valid database query for that question. Reason: {last_error}",
             "attempts": attempt,
             "execution_time_ms": exec_time,
             "columns": [],
             "rows": []
         }
 
-    # Step 4: Convert results to Natural Language response
+    # Stage 4: Convert results to Natural Language response
     nl_answer = _synthesize_natural_language_answer(clean_q, final_sql, cols, rows)
 
-    # Step 5: Save turn in conversational memory
+    # Stage 5: Save turn in conversational memory
     add_conversation_turn(user_id, clean_q, nl_answer, final_sql)
+
+    cte_count = len(list(parsed_ast.find_all(exp.CTE))) if parsed_ast else 0
+    window_count = len(list(parsed_ast.find_all(exp.Window))) if parsed_ast else 0
 
     return {
         "success": True,
@@ -629,8 +800,17 @@ def process_admin_question(db: Session, user_id: int, question: str, max_retries
         "answer": nl_answer,
         "response": nl_answer,
         "columns": cols,
-        "rows": rows[:50],  # Return up to 50 rows for frontend table rendering
+        "rows": rows[:50],
         "total_records": len(rows),
         "execution_time_ms": exec_time,
-        "attempts": attempt
+        "attempts": attempt,
+        "pipeline_telemetry": {
+            "architecture": "PRASHANT-SQL (FK Join-Graph + SQLGlot AST + Closed-Loop Self-Healing)",
+            "query_complexity": complexity,
+            "join_paths_resolved": len(join_paths),
+            "cte_count": cte_count,
+            "window_functions_used": window_count,
+            "ast_dql_verified": True,
+            "self_healing_attempts": attempt,
+        },
     }

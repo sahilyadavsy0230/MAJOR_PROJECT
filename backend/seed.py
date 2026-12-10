@@ -18,19 +18,21 @@ def seed_db():
         admin = db.query(User).filter(User.email == admin_email).first()
         if not admin:
             admin = User(
+                phone="9545458624",
                 email=admin_email,
                 hashed_password=get_password_hash("admin123"),
                 role=UserRole.ADMIN,
                 is_active=True
             )
             db.add(admin)
-            print("Created admin user.")
+            print("Created admin user: admin@prashantgroupindia.in / 9545458624")
 
         # 2. Create Demo Supervisor
         sup_email = "supervisor@prashantgroupindia.in"
         sup_user = db.query(User).filter(User.email == sup_email).first()
         if not sup_user:
             sup_user = User(
+                phone="9823001122",
                 email=sup_email,
                 hashed_password=get_password_hash("sup123"),
                 role=UserRole.SUPERVISOR,
@@ -49,7 +51,23 @@ def seed_db():
                 is_approved=True
             )
             db.add(sup_profile)
-            print("Created demo supervisor user: supervisor@prashantgroupindia.in / sup123")
+            print("Created demo supervisor user: supervisor@prashantgroupindia.in / 9823001122")
+
+        # 3. Create Demo Worker (Mobile-only, no email)
+        demo_worker_phone = "9876543210"
+        worker_user = db.query(User).filter(User.phone == demo_worker_phone).first()
+        if not worker_user:
+            worker_user = User(
+                phone=demo_worker_phone,
+                email=None,  # Rural/uneducated worker with mobile only
+                hashed_password=get_password_hash("worker123"),
+                role=UserRole.WORKER,
+                is_active=True
+            )
+            db.add(worker_user)
+            db.commit()
+            db.refresh(worker_user)
+            print("Created demo mobile-only worker: 9876543210 / worker123 (No email)")
             
         # 3. Create jobs
         jobs_to_create = [

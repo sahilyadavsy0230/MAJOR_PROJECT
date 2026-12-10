@@ -37,8 +37,11 @@
     {% block sidebar %}{% endblock %}
 
     <div class="sidebar-bottom">
+      <button onclick="toggleLanguage()" class="sidebar-link mb-2" style="width:100%; border:none; background:transparent; display:flex; align-items:center; gap:8px;" title="Switch Language / भाषा बदला">
+        <i class="bi bi-translate text-coral"></i> <span class="pg-current-lang-label">मराठी</span>
+      </button>
       <button onclick="logout()" class="sidebar-link" style="width:100%;">
-        <i class="bi bi-box-arrow-right"></i> Logout
+        <i class="bi bi-box-arrow-right"></i> <span data-i18n="btn_logout">Logout</span>
       </button>
     </div>
   </aside>
@@ -169,6 +172,9 @@
       }
     });
   </script>
+
+  <!-- Prashant Group Multilingual (i18n) Engine -->
+  <script src="/static/js/i18n.js"></script>
 
   {% block extra_js %}{% endblock %}
 

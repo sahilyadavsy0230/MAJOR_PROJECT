@@ -46,6 +46,8 @@ def verify_password_reset_token(token: str) -> Optional[str]:
     except JWTError:
         return None
 
+from sqlalchemy import or_
+
 def get_current_user(
     request: Request,
     header_token: Optional[str] = Depends(oauth2_scheme),
@@ -62,12 +64,32 @@ def get_current_user(
         raise credentials_exception
     try:
         payload = jwt.decode(actual_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
+        sub: str = str(payload.get("sub", "")).strip()
+        user_id = payload.get("user_id")
+        if not sub and not user_id:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
-    user = db.query(User).filter(User.email == email).first()
+
+    user = None
+    if user_id:
+        user = db.query(User).filter(User.id == user_id).first()
+    if not user and sub:
+        # Check if sub is user.id
+        if sub.isdigit() and len(sub) <= 8:
+            user = db.query(User).filter(User.id == int(sub)).first()
+        if not user:
+            # Check phone or email
+            clean_sub = sub.replace(" ", "").replace("-", "")
+            user = db.query(User).filter(
+                or_(
+                    User.email == sub,
+                    User.phone == clean_sub,
+                    User.phone == clean_sub.lstrip("+91"),
+                    User.phone == f"+91{clean_sub.lstrip('+91')}"
+                )
+            ).first()
+
     if user is None:
         raise credentials_exception
     return user

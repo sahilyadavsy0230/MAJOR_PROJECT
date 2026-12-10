@@ -37,24 +37,30 @@
 
       <nav>
         <ul class="nav-links">
-          <li><a href="/">Home</a></li>
-          <li><a href="/about">About Us</a></li>
-          <li><a href="/jobs">Job Opportunities</a></li>
-          <li><a href="/clients">Clients</a></li>
-          <li><a href="/contact">Contact</a></li>
+          <li><a href="/" data-i18n="nav_home">Home</a></li>
+          <li><a href="/about" data-i18n="nav_about">About Us</a></li>
+          <li><a href="/jobs" data-i18n="nav_jobs">Job Opportunities</a></li>
+          <li><a href="/clients" data-i18n="nav_clients">Clients</a></li>
+          <li><a href="/contact" data-i18n="nav_contact">Contact</a></li>
         </ul>
       </nav>
 
       <div class="nav-ctas d-flex align-items-center" style="gap: 0.75rem;">
-        <a href="/login" class="btn-nav-ghost">Sign In</a>
+        <!-- Language Switcher Toggle (English / मराठी) -->
+        <button onclick="toggleLanguage()" class="btn-lang-toggle d-flex align-items-center gap-1" title="Switch Language (इंग्रजी / मराठी)" style="background:var(--ink-05); border:1.5px solid var(--ink-10); border-radius:var(--radius-pill); padding:7px 14px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer; transition:all 0.2s ease;">
+          <i class="bi bi-translate" style="color:var(--coral);"></i>
+          <span class="pg-current-lang-label">मराठी</span>
+        </button>
+
+        <a href="/login" class="btn-nav-ghost" data-i18n="nav_signin">Sign In</a>
         <div class="dropdown">
           <button class="btn-nav-cta dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="border:none;">
-            Register <i class="bi bi-chevron-down ms-1" style="font-size:11px;"></i>
+            <span data-i18n="nav_register">Register</span> <i class="bi bi-chevron-down ms-1" style="font-size:11px;"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="border-radius:var(--radius-sm);border:1px solid var(--ink-05);padding:6px;font-size:13px;">
-            <li><a class="dropdown-item py-2 px-3 fw-semibold" href="/register"><i class="bi bi-person-fill text-coral me-2"></i> As Candidate / Worker</a></li>
+            <li><a class="dropdown-item py-2 px-3 fw-semibold" href="/register"><i class="bi bi-person-fill text-coral me-2"></i> <span data-i18n="nav_reg_candidate">As Candidate / Worker</span></a></li>
             <li><hr class="dropdown-divider my-1"></li>
-            <li><a class="dropdown-item py-2 px-3 fw-semibold" href="/register/supervisor"><i class="bi bi-person-gear text-coral me-2"></i> As Supervisor</a></li>
+            <li><a class="dropdown-item py-2 px-3 fw-semibold" href="/register/supervisor"><i class="bi bi-person-gear text-coral me-2"></i> <span data-i18n="nav_reg_supervisor">As Supervisor</span></a></li>
           </ul>
         </div>
       </div>
@@ -156,6 +162,9 @@
       reveals.forEach(el => observer.observe(el));
     }
   </script>
+
+  <!-- Prashant Group Multilingual (i18n) Engine -->
+  <script src="/static/js/i18n.js"></script>
 
   {% block extra_js %}{% endblock %}
 

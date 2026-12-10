@@ -189,9 +189,29 @@
           <label class="pg-form-label">Venue / Address</label>
           <input name="venue" class="pg-input" placeholder="e.g. Prashant Group Regional Office / Client Factory Gate 2">
         </div>
+        <div class="col-md-6">
+          <label class="pg-form-label"><i class="bi bi-translate text-coral me-1"></i> Letter Language (पत्राची भाषा) *</label>
+          <select name="letter_language" class="pg-input">
+            <option value="mr" selected>मराठी (Marathi - प्रादेशिक)</option>
+            <option value="en">English (Corporate)</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="pg-form-label"><i class="bi bi-send-check text-coral me-1"></i> Dispatch Channels</label>
+          <div class="p-2 d-flex gap-3 align-items-center" style="background:var(--ink-05); border-radius:var(--radius-sm); height:42px;">
+            <label class="d-flex align-items-center gap-1 mb-0" style="font-size:12px; cursor:pointer;">
+              <input type="checkbox" name="send_sms" value="true" checked>
+              <i class="bi bi-chat-text-fill text-primary"></i> Mobile SMS (टेक्स्ट मेसेज)
+            </label>
+            <label class="d-flex align-items-center gap-1 mb-0" style="font-size:12px; cursor:pointer;">
+              <input type="checkbox" name="send_email" value="true" checked>
+              <i class="bi bi-envelope text-primary"></i> Email (If set)
+            </label>
+          </div>
+        </div>
       </div>
       <div class="pg-alert pg-alert-info mt-3" style="font-size:12px;">
-        <i class="bi bi-envelope-paper-fill me-1"></i> A formal A4 Interview Call Letter on company letterhead will be generated and emailed to the candidate.
+        <i class="bi bi-chat-dots me-1 text-primary"></i> A formal A4 Call Letter will be generated. Dispatch notification will be sent via SMS text message to the candidate's registered mobile number (+91) and email (if provided).
       </div>
       <button type="submit" id="interviewSubmitBtn" class="btn-primary mt-3 w-100" style="width:100%;justify-content:center;">
         <i class="bi bi-calendar-check-fill"></i> Schedule & Dispatch PDF Call Letter
@@ -220,6 +240,61 @@
     <div class="d-flex gap-2 mt-3">
       <button onclick="document.getElementById('rejectModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;">Cancel</button>
       <button id="rejectSubmitBtn" onclick="submitRejection()" class="btn-primary" style="flex:1;justify-content:center;background:#dc2626;box-shadow:none;"><i class="bi bi-x-circle"></i> Send Rejection</button>
+    </div>
+  </div>
+</div>
+
+<!-- SMS Dispatch Modal -->
+<div id="smsModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.65);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:2rem;max-width:560px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
+    <div style="display:flex;justify-content:space-between;margin-bottom:1.25rem;">
+      <div style="display:flex;align-items:center;gap:0.75rem;">
+        <div style="width:46px;height:46px;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;box-shadow:0 4px 12px rgba(37,99,235,0.35);">
+          <i class="bi bi-chat-text-fill"></i>
+        </div>
+        <div>
+          <h4 style="margin:0;font-family:var(--font-serif);font-size:1.4rem;color:#1e293b;">Candidate SMS & Mobile Notification</h4>
+          <p id="smsModalSubtitle" style="margin:2px 0 0;color:var(--ink-60);font-size:13px;">Official Message Ready to Dispatch</p>
+        </div>
+      </div>
+      <button onclick="document.getElementById('smsModal').style.display='none'" style="background:none;border:none;font-size:1.6rem;cursor:pointer;color:var(--ink-60);">&times;</button>
+    </div>
+
+    <div class="pg-alert pg-alert-success mb-3" style="font-size:13px;">
+      <i class="bi bi-check-circle-fill me-1"></i> Letter PDF has been generated & logged! Choose your dispatch method below.
+    </div>
+
+    <div style="background:var(--ink-05);border-radius:var(--radius-sm);padding:1rem;margin-bottom:1rem;border:1px solid rgba(0,0,0,0.06);">
+      <div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Candidate Mobile Number</div>
+      <div id="smsRecipientPhone" style="font-size:16px;font-weight:700;color:#1e293b;margin-bottom:10px;">+91 —</div>
+
+      <div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Notification Message Preview</div>
+      <div id="smsMessagePreview" style="font-size:12px;color:#334155;background:#fff;padding:0.75rem;border-radius:4px;border:1px solid #e2e8f0;max-height:130px;overflow-y:auto;white-space:pre-wrap;font-family:monospace;line-height:1.5;"></div>
+    </div>
+
+    <div id="smsGatewayAlert" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #ef4444;border-radius:4px;padding:8px 12px;font-size:12px;color:#991b1b;margin-bottom:1rem;line-height:1.4;">
+      <strong>⚠️ SMS Gateway Notice:</strong> <span id="smsGatewayAlertText"></span>
+    </div>
+
+    <!-- Desktop Notice -->
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:4px;padding:8px 12px;font-size:12px;color:#475569;margin-bottom:1rem;line-height:1.4;">
+      <strong>📱 SMS Delivery:</strong> On mobile phones, tapping <strong>Open in Phone SMS App</strong> opens the phone's Messaging app. On PC, use <strong>Copy Message Text</strong> or configure <code>TEXTBEE_API_KEY</code> in <code>.env</code> for automatic Android SIM cellular dispatch.
+    </div>
+
+    <div class="d-flex flex-column gap-2">
+      <!-- Direct Mobile SMS (sms: URI) -->
+      <a id="smsDirectBtn" href="#" class="btn-primary" style="justify-content:center;font-size:13px;text-decoration:none;padding:10px 14px;">
+        <i class="bi bi-chat-dots-fill"></i> Open in Phone SMS App (Mobile Devices)
+      </a>
+
+      <div class="d-flex gap-2 mt-1">
+        <button onclick="copySmsMessage()" id="smsCopyBtn" class="btn-secondary" style="flex:1;justify-content:center;font-size:13px;">
+          <i class="bi bi-clipboard"></i> Copy Message Text
+        </button>
+        <button onclick="document.getElementById('smsModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;font-size:13px;">
+          Close
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -365,12 +440,15 @@ function renderActions(status) {
     actions.push(`<button onclick="openRejectModal()" class="btn-secondary" style="color:#dc2626;border-color:#dc2626;"><i class="bi bi-x-circle"></i> Reject</button>`);
   }
   if (status === 'INTERVIEW') {
+    actions.push(`<button onclick="openSmsModal('interview')" class="btn-primary" style="background:#2563eb;border-color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,0.3);"><i class="bi bi-chat-text-fill"></i> View & Dispatch Call Letter SMS</button>`);
+    actions.push(`<button onclick="downloadCallLetter()" class="btn-secondary"><i class="bi bi-file-earmark-pdf-fill text-coral"></i> Download Call Letter (PDF)</button>`);
     actions.push(`<button onclick="updateStatus('SELECTED')" class="btn-primary" style="background:#16a34a;box-shadow:none;"><i class="bi bi-check-circle"></i> Select Candidate (Passed Interview)</button>`);
     actions.push(`<button onclick="document.getElementById('interviewModal').style.display='flex'" class="btn-secondary"><i class="bi bi-calendar-check"></i> Reschedule Interview</button>`);
     actions.push(`<button onclick="openRejectModal()" class="btn-secondary" style="color:#dc2626;border-color:#dc2626;"><i class="bi bi-x-circle"></i> Reject after Interview</button>`);
   }
   if (status === 'SELECTED') {
     actions.push(`<button onclick="window.location='/dashboard/admin/deploy/${appId}'" class="btn-primary"><i class="bi bi-send-fill"></i> Deploy Candidate & Issue Offer Letter</button>`);
+    actions.push(`<button onclick="openSmsModal('offer')" class="btn-secondary" style="color:#2563eb;border-color:#2563eb;"><i class="bi bi-chat-text-fill"></i> Dispatch Offer Letter via SMS</button>`);
     actions.push(`<button onclick="downloadPdf('/api/v1/deployment/applications/${appId}/offer-letter/pdf','Offer_Letter_App_${appId}.pdf')" class="btn-secondary"><i class="bi bi-file-earmark-pdf-fill text-coral"></i> Download Offer Letter (PDF)</button>`);
   }
   if (status === 'REJECTED') {
@@ -465,7 +543,7 @@ document.getElementById('interviewForm').addEventListener('submit', async (e) =>
   e.preventDefault();
   const btn = document.getElementById('interviewSubmitBtn');
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Generating Letter & Sending Email...';
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Dispatching Call Letter...';
 
   const fd = new FormData(e.target);
   const res = await apiPost(`/api/v1/admin/applications/${appId}/interview`, fd);
@@ -474,10 +552,105 @@ document.getElementById('interviewForm').addEventListener('submit', async (e) =>
 
   if (res) {
     document.getElementById('interviewModal').style.display = 'none';
-    alert('âœ… ' + (res.message || 'Interview scheduled! Email dispatched.'));
+    const smsText = res.sms_message || '';
+    const smsLink = res.sms_url || '';
+    showSmsModal(
+      appData && appData.candidate ? appData.candidate.phone : '',
+      smsText,
+      smsLink,
+      res.letter_url,
+      'Interview Call Letter Dispatched via SMS!',
+      'Text notification prepared for candidate\'s mobile number.',
+      res.sms_gateway_status,
+      res.sms_gateway_message
+    );
     loadApplication();
   }
 });
+
+let currentSmsMessage = '';
+
+function showSmsModal(phone, message, smsUrl, letterUrl, title, subtitle, gwStatus, gwMessage) {
+  currentSmsMessage = message || '';
+  const cleanPhone = phone ? phone.toString().replace(/^\+?91/, '').trim() : '';
+  const phoneEl = document.getElementById('smsRecipientPhone');
+  if (phoneEl) phoneEl.textContent = cleanPhone ? `+91 ${cleanPhone}` : 'Candidate Mobile';
+
+  const previewEl = document.getElementById('smsMessagePreview');
+  if (previewEl) previewEl.textContent = message || 'No preview available.';
+
+  // Show gateway error alert if gateway returned failure
+  const gwAlert = document.getElementById('smsGatewayAlert');
+  const gwAlertText = document.getElementById('smsGatewayAlertText');
+  if (gwAlert && gwAlertText) {
+    if (gwStatus === 'gateway_failed' || gwStatus === 'gateway_error') {
+      gwAlert.style.display = 'block';
+      gwAlertText.textContent = gwMessage || 'Gateway could not deliver SMS. Use Copy Message Text below.';
+    } else {
+      gwAlert.style.display = 'none';
+    }
+  }
+
+  // Direct SMS URI (sms:+91...)
+  const directBtn = document.getElementById('smsDirectBtn');
+  if (directBtn) {
+    directBtn.href = smsUrl || '#';
+    if (!smsUrl) {
+      directBtn.style.pointerEvents = 'none';
+      directBtn.style.opacity = '0.5';
+    } else {
+      directBtn.style.pointerEvents = 'auto';
+      directBtn.style.opacity = '1';
+    }
+  }
+
+  const titleEl = document.querySelector('#smsModal h4');
+  if (titleEl && title) titleEl.textContent = title;
+  const subEl = document.getElementById('smsModalSubtitle');
+  if (subEl && subtitle) subEl.textContent = subtitle;
+
+  const modal = document.getElementById('smsModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+async function openSmsModal(type = 'interview') {
+  const token = localStorage.getItem('token');
+  try {
+    const res = await fetch(`/api/v1/admin/applications/${appId}/sms-link?type=${type}&lang=mr`, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      showSmsModal(
+        data.phone,
+        data.message,
+        data.sms_url,
+        data.letter_url,
+        type === 'interview' ? 'Interview Call Letter (SMS & Mobile)' : 'Offer Letter (SMS & Mobile)',
+        type === 'interview' ? 'Candidate Interview Invitation' : 'Formal Appointment Order'
+      );
+    } else {
+      alert('Could not fetch SMS notification link.');
+    }
+  } catch (err) {
+    alert('Error connecting to server: ' + err.message);
+  }
+}
+
+function copySmsMessage() {
+  if (!currentSmsMessage) return;
+  navigator.clipboard.writeText(currentSmsMessage).then(() => {
+    const btn = document.getElementById('smsCopyBtn');
+    if (btn) {
+      btn.innerHTML = '<i class="bi bi-check2"></i> Copied!';
+      setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard"></i> Copy SMS Text'; }, 2000);
+    }
+  });
+}
+
+function copyWaMessage() {
+  copySmsMessage();
+}
 
 loadApplication();
 </script>
