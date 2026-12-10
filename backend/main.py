@@ -246,6 +246,9 @@ def init_db_tables():
         try:
             from sqlalchemy import text
             with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR;"))
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone ON users (phone);"))
+                conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL;"))
                 conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_content BYTEA;"))
                 conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_extension VARCHAR(10);"))
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS profile_photo_blob BYTEA;"))

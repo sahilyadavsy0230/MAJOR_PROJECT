@@ -19,3 +19,5 @@ bandit>=1.7.8
 sentry-sdk>=2.0.0
 sqlglot
 groq
+langchain-core
+langchain-groq
