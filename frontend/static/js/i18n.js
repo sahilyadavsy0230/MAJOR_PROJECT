@@ -202,6 +202,247 @@ const PG_TRANSLATIONS = {
   }
 };
 
+// Comprehensive phrase dictionary for full-website Marathi localization
+const PG_FULL_PHRASE_MAP = {
+  // Brand & Common UI
+  "Prashant Group": "प्रशांत ग्रुप",
+  "Prashant Group India": "प्रशांत ग्रुप इंडिया",
+  "Workforce Portal": "कामगार पोर्टल",
+  "Home": "मुख्यपृष्ठ",
+  "About": "आमच्याबद्दल",
+  "About Us": "आमच्याबद्दल",
+  "Clients": "ग्राहक कंपन्या",
+  "Our Clients": "आमचे ग्राहक",
+  "Jobs": "नोकऱ्या",
+  "Open Jobs": "उपलब्ध नोकऱ्या",
+  "Browse Jobs": "नोकऱ्या पहा",
+  "Browse Open Jobs": "उपलब्ध नोकऱ्या पहा",
+  "Contact": "संपर्क",
+  "Contact Us": "संपर्क साधा",
+  "Sign In": "लॉगिन करा",
+  "Sign Out": "लॉगआउट",
+  "Logout": "लॉगआउट",
+  "Register": "नोंदणी करा",
+  "Apply Now": "आता अर्ज करा",
+  "Submit Application": "अर्ज सादर करा",
+  "Cancel": "रद्द करा",
+  "Close": "बंद करा",
+  "Save": "जतन करा",
+  "Edit": "बदल करा",
+  "Delete": "हटवा",
+  "View": "पहा",
+  "Download": "डाउनलोड",
+  "Search": "शोधा",
+  "Filter": "फिल्टर",
+  "Actions": "कृती",
+  "Status": "स्थिती",
+  "Date": "तारीख",
+  "Time": "वेळ",
+  "Location": "ठिकाण",
+  "Salary": "पगार",
+  "Shift": "शिफ्ट",
+  "Qualification": "शैक्षणिक पात्रता",
+  "Experience": "अनुभव",
+  "Company": "कंपनी",
+  "Role": "पद",
+  "Vacancies": "रिकाम्या जागा",
+
+  // Hero & Public Pages
+  "Industrial Manpower Solutions": "औद्योगिक मनुष्यबळ उपाययोजना",
+  "Trusted Workforce Partner Across Maharashtra": "संपूर्ण महाराष्ट्रातील विश्वासू मनुष्यबळ भागीदार",
+  "Get Started": "सुरुवात करा",
+  "Find Your Next Job": "तुमची पुढील नोकरी शोधा",
+  "Explore Opportunities": "संधी पहा",
+  "Current Job Openings": "सध्याच्या नोकरीच्या संधी",
+  "Available Positions": "उपलब्ध पदे",
+  "No matching openings found": "जुळणाऱ्या नोकऱ्या सापडल्या नाहीत",
+  "Apply for Job": "नोकरीसाठी अर्ज करा",
+  "Send Message": "संदेश पाठवा",
+  "Full Name": "पूर्ण नाव",
+  "Mobile Number": "मोबाईल नंबर",
+  "Email Address": "ईमेल पत्ता",
+  "Subject": "विषय",
+  "Message": "संदेश",
+
+  // Auth & Registration
+  "Welcome Back": "पुन्हा स्वागत आहे",
+  "Sign in with your mobile number or email to access your portal.": "तुमच्या पोर्टलमध्ये प्रवेश करण्यासाठी मोबाईल नंबर किंवा ईमेलने लॉगिन करा.",
+  "Mobile Number or Email Address *": "मोबाईल नंबर किंवा ईमेल पत्ता *",
+  "Password *": "पासवर्ड *",
+  "Forgot Password?": "पासवर्ड विसरलात?",
+  "Sign In to Portal": "पोर्टलमध्ये लॉगिन करा",
+  "New candidate?": "नवीन उमेदवार आहात?",
+  "Create Candidate Account": "उमेदवार खाते तयार करा",
+  "Supervisor Registration?": "पर्यवेक्षक नोंदणी?",
+  "Click Here": "येथे क्लिक करा",
+  "Quick Demo Sign In": "त्वरित डेमो लॉगिन",
+  "Complete Registration & Upload Documents": "नोंदणी पूर्ण करा आणि कागदपत्रे अपलोड करा",
+  "1. Personal Details": "१. वैयक्तिक माहिती",
+  "2. Educational & Professional Profile": "२. शैक्षणिक व व्यावसायिक माहिती",
+  "3. Mandatory KYC Documents": "३. अनिवार्य केवायसी (KYC) कागदपत्रे",
+  "4. Educational Certificates (Optional)": "४. शैक्षणिक प्रमाणपत्रे (ऐच्छिक)",
+  "Aadhaar Card": "आधार कार्ड",
+  "PAN Card": "पॅन कार्ड",
+  "Profile Photo": "प्रोफाइल फोटो",
+
+  // Candidate & Worker Dashboards
+  "Candidate Portal": "उमेदवार पोर्टल",
+  "Worker Portal": "कामगार पोर्टल",
+  "Supervisor Portal": "पर्यवेक्षक पोर्टल",
+  "Admin Portal": "प्रशासक पोर्टल",
+  "Overview": "आढावा",
+  "My Profile": "माझी माहिती",
+  "My Applications": "माझे अर्ज",
+  "My KYC Documents": "माझी केवायसी कागदपत्रे",
+  "My Attendance": "माझी हजेरी",
+  "Payroll & Salary Slips": "पगार व वेतन पावती",
+  "Raise Complaint / Help": "तक्रार नोंदवा / मदत",
+  "Complaints": "तक्रारी",
+  "Inquiries": "चौकशी",
+  "Workers": "कामगार",
+  "Candidates": "उमेदवार",
+  "Supervisors": "पर्यवेक्षक",
+  "Jobs & Applications": "नोकऱ्या व अर्ज",
+  "Analytics": "विश्लेषण",
+  "Chat with DB": "डेटाबेस चॅट (AI)",
+  "No Applications Yet": "अद्याप कोणतेही अर्ज नाहीत",
+  "Browse available jobs and submit your first application.": "उपलब्ध नोकऱ्या पहा आणि तुमचा पहिला अर्ज सादर करा.",
+  "Interview Scheduled": "मुलाखत निश्चित झाली आहे",
+  "Deployed as Worker": "कामगार म्हणून नियुक्ती झाली",
+  "Previous Deployment Terminated": "मागील नियुक्ती समाप्त झाली",
+  "Edit Profile": "माहिती बदला",
+  "Worker ID": "कामगार आयडी",
+  "Check In": "हजेरी नोंदवा (Check In)",
+  "Check Out": "काम संपले (Check Out)",
+  "Present": "उपस्थित",
+  "Absent": "गैरहजर",
+  "Verified": "पडताळणी पूर्ण",
+  "Pending": "प्रलंबित",
+  "Rejected": "नाकारले",
+  "Approved": "मंजूर",
+  "Selected": "निवडले",
+  "Shortlisted": "मुलाखतीसाठी निवड",
+  "Applied": "अर्ज केला",
+  "APPLIED": "अर्ज केला",
+  "SHORTLISTED": "मुलाखतीसाठी निवड",
+  "INTERVIEW": "मुलाखत",
+  "SELECTED": "निवडले",
+  "REJECTED": "नाकारले",
+  "VERIFIED": "पडताळणी पूर्ण",
+  "PENDING": "प्रलंबित",
+  "PAID": "पगार दिला",
+  "PRESENT": "उपस्थित",
+  "ABSENT": "गैरहजर",
+  "OPEN": "प्रलंबित",
+  "RESOLVED": "निराकरण झाले",
+
+  // Admin & Modals
+  "Back to Jobs": "नोकऱ्यांकडे परत जा",
+  "Applications": "अर्ज",
+  "All Statuses": "सर्व स्थिती",
+  "Loading applications...": "अर्ज लोड होत आहेत...",
+  "Schedule Interview": "मुलाखत निश्चित करा",
+  "Deploy Candidate": "उमेदवाराची नियुक्ती करा",
+  "Copy Message Text": "संदेश मजकूर कॉपी करा",
+  "Open in Phone SMS App (Mobile Devices)": "मोबाईल SMS अ‍ॅपमध्ये उघडा",
+  "Go to Workers Muster": "कामगार हजेरी यादीत जा",
+  "Prashant AI Assistant": "प्रशांत AI सहाय्यक",
+  "Ask me anything about Prashant Group...": "प्रशांत ग्रुपबद्दल काहीही विचारा..."
+};
+
+const _origTextMap = new WeakMap();
+const _origPlaceholderMap = new WeakMap();
+let _isTranslatingDom = false;
+let _sortedPhraseKeys = null;
+
+function _getSortedPhraseKeys() {
+  if (!_sortedPhraseKeys) {
+    _sortedPhraseKeys = Object.keys(PG_FULL_PHRASE_MAP).sort((a, b) => b.length - a.length);
+  }
+  return _sortedPhraseKeys;
+}
+
+function _translateFullTextToMarathi(text) {
+  if (!text || !text.trim()) return text;
+  const trimmed = text.trim();
+  // Exact match
+  if (PG_FULL_PHRASE_MAP[trimmed]) {
+    return text.replace(trimmed, PG_FULL_PHRASE_MAP[trimmed]);
+  }
+  // Phrase-level replacement for mixed sentences
+  let updated = text;
+  const keys = _getSortedPhraseKeys();
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (k.length < 4) continue;
+    if (updated.includes(k)) {
+      const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      updated = updated.replace(new RegExp(`\\b${escaped}\\b`, 'g'), PG_FULL_PHRASE_MAP[k]);
+    }
+  }
+  return updated;
+}
+
+/**
+ * Walk entire DOM so the whole website translates to Marathi (not just data-i18n elements)
+ */
+function _applyFullDomTranslation(lang) {
+  if (_isTranslatingDom || !document.body) return;
+  _isTranslatingDom = true;
+  try {
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode(node) {
+          const parent = node.parentElement;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          const tag = parent.tagName;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'CODE' || tag === 'PRE' || tag === 'TEXTAREA') {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (parent.closest('[data-i18n], .pg-current-lang-label, .pg-active-lang-badge')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (!node.nodeValue || !node.nodeValue.trim()) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      }
+    );
+
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) nodes.push(n);
+
+    nodes.forEach(textNode => {
+      if (!_origTextMap.has(textNode)) {
+        _origTextMap.set(textNode, textNode.nodeValue);
+      }
+      const orig = _origTextMap.get(textNode);
+      if (lang === 'mr') {
+        const tr = _translateFullTextToMarathi(orig);
+        if (tr !== textNode.nodeValue) textNode.nodeValue = tr;
+      } else {
+        if (textNode.nodeValue !== orig) textNode.nodeValue = orig;
+      }
+    });
+
+    // Also translate all placeholders
+    document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(el => {
+      if (el.hasAttribute('data-i18n-placeholder')) return;
+      if (!_origPlaceholderMap.has(el)) {
+        _origPlaceholderMap.set(el, el.placeholder);
+      }
+      const origPh = _origPlaceholderMap.get(el);
+      el.placeholder = lang === 'mr' ? _translateFullTextToMarathi(origPh) : origPh;
+    });
+  } finally {
+    _isTranslatingDom = false;
+  }
+}
+
 /**
  * Get currently selected language. Defaults to English ('en') or saved 'pg_lang'.
  */
@@ -270,6 +511,9 @@ function applyTranslations(lang) {
     }
   });
 
+  // 4. Full-website DOM translation pass
+  _applyFullDomTranslation(lang);
+
   // Dispatch custom event for page-specific listeners
   window.dispatchEvent(new CustomEvent('pg_language_changed', { detail: { language: lang } }));
 }
@@ -286,10 +530,20 @@ function updateLanguageToggleUI(lang) {
   });
 }
 
-// Automatically apply saved language on DOM load
+// Automatically apply saved language on DOM load & observe dynamic API-rendered content
 document.addEventListener('DOMContentLoaded', () => {
   const lang = getCurrentLanguage();
   applyTranslations(lang);
   updateLanguageToggleUI(lang);
+
+  let debounceTimer = null;
+  const observer = new MutationObserver(() => {
+    if (_isTranslatingDom || getCurrentLanguage() !== 'mr') return;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      _applyFullDomTranslation('mr');
+    }, 120);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
 });
 

@@ -39,14 +39,39 @@ DEV_FONT_REG = None
 DEV_FONT_BOLD = None
 
 def _init_devanagari_fonts():
-    """Register Devanagari TTF fonts for Marathi rendering."""
+    """Register Devanagari TTF/TTC fonts and font family for Marathi rendering."""
     global DEV_FONT_REG, DEV_FONT_BOLD
     if DEV_FONT_REG:
         return DEV_FONT_REG, DEV_FONT_BOLD
+
+    # 1. Prefer Windows Nirmala.ttc (full Devanagari + Latin glyphs, Regular & Bold subfonts)
+    nirmala_ttc = r"C:\Windows\Fonts\Nirmala.ttc"
+    if os.path.exists(nirmala_ttc):
+        try:
+            pdfmetrics.registerFont(TTFont("DevanagariReg", nirmala_ttc, subfontIndex=0))
+            try:
+                pdfmetrics.registerFont(TTFont("DevanagariBld", nirmala_ttc, subfontIndex=1))
+                DEV_FONT_BOLD = "DevanagariBld"
+            except Exception:
+                DEV_FONT_BOLD = "DevanagariReg"
+            DEV_FONT_REG = "DevanagariReg"
+            pdfmetrics.registerFontFamily(
+                "DevanagariReg",
+                normal="DevanagariReg",
+                bold=DEV_FONT_BOLD,
+                italic="DevanagariReg",
+                boldItalic=DEV_FONT_BOLD,
+            )
+            return DEV_FONT_REG, DEV_FONT_BOLD
+        except Exception:
+            pass
+
+    # 2. Fallback to standalone TTF fonts (Mangal, Aparajita, DejaVu)
     candidates = [
         (r"C:\Windows\Fonts\mangal.ttf", r"C:\Windows\Fonts\mangalb.ttf"),
         (r"C:\Windows\Fonts\Nirmala.ttf", r"C:\Windows\Fonts\NirmalaB.ttf"),
-        (r"C:\Windows\Fonts\Aparaj.ttf", r"C:\Windows\Fonts\AparajB.ttf"),
+        (r"C:\Windows\Fonts\aparaj.ttf", r"C:\Windows\Fonts\aparajb.ttf"),
+        ("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"),
         ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
     ]
     for reg, bold in candidates:
@@ -59,6 +84,13 @@ def _init_devanagari_fonts():
                     DEV_FONT_BOLD = "DevanagariBld"
                 else:
                     DEV_FONT_BOLD = "DevanagariReg"
+                pdfmetrics.registerFontFamily(
+                    "DevanagariReg",
+                    normal="DevanagariReg",
+                    bold=DEV_FONT_BOLD,
+                    italic="DevanagariReg",
+                    boldItalic=DEV_FONT_BOLD,
+                )
                 return DEV_FONT_REG, DEV_FONT_BOLD
             except Exception:
                 pass

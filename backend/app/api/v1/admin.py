@@ -261,7 +261,7 @@ def get_job_applications(job_id: int, db: Session = Depends(get_db), admin=Depen
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    apps = db.query(JobApplication).filter(JobApplication.job_id == job_id).all()
+    apps = db.query(JobApplication).filter(JobApplication.job_id == job_id).order_by(JobApplication.id.desc()).all()
     result = []
     for app in apps:
         cp = app.candidate

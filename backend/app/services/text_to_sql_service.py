@@ -223,6 +223,11 @@ def resolve_join_paths(question: str) -> List[str]:
     SQL JOIN clauses connecting all entities implied by the user's question.
     """
     anchors = _match_anchor_tables(question)
+    # If question asks about worker salary/payroll, always link full worker -> candidate -> job -> payroll chain
+    if "worker_profiles" in anchors and "payrolls" in anchors:
+        for extra in ("deployments", "job_applications", "candidate_profiles", "jobs"):
+            if extra not in anchors:
+                anchors.append(extra)
     if len(anchors) < 2:
         return []
 
@@ -497,8 +502,9 @@ STRICT RULES:
 6. Use NULLIF(denominator, 0) when computing percentages/ratios to prevent division-by-zero errors.
 7. For text numeric fields (like candidate_profiles.expected_salary or jobs.salary), cast safely only when needed using NULLIF(REGEXP_REPLACE(col, '[^0-9.]', '', 'g'), '')::numeric.
 8. Handle date filters accurately (today is {date.today().isoformat()}).
-9. If the question cannot be answered using the available schema, return: SELECT 'UNSUPPORTED' AS status;
-10. Output ONLY the raw SQL query. Do NOT include markdown code blocks, explanations, or backticks.
+9. WORKER SALARY RULE: worker_profiles has NO name or salary column. To show a worker's name and salary, ALWAYS join: worker_profiles wp JOIN deployments d ON wp.deployment_id = d.id JOIN job_applications ja ON d.application_id = ja.id JOIN candidate_profiles cp ON ja.candidate_id = cp.id JOIN jobs j ON ja.job_id = j.id LEFT JOIN payrolls p ON wp.id = p.worker_id — and select d.worker_id_str, cp.full_name, d.company, j.salary AS job_salary, p.month, p.year, p.basic_salary, p.deductions, p.net_salary, p.status. Always use LEFT JOIN payrolls so deployed workers appear even if monthly payroll slips have not yet been generated.
+10. If the question cannot be answered using the available schema, return: SELECT 'UNSUPPORTED' AS status;
+11. Output ONLY the raw SQL query. Do NOT include markdown code blocks, explanations, or backticks.
 
 {schema_text}
 """
@@ -591,6 +597,8 @@ def _rule_based_fallback_sql(question: str) -> str:
         return "SELECT d.company, SUM(p.net_salary) AS total_salary_expense, COUNT(p.id) AS workers_paid FROM payrolls p JOIN worker_profiles wp ON p.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id GROUP BY d.company ORDER BY total_salary_expense DESC;"
     if "pending salary" in q:
         return "SELECT d.worker_id_str, cp.full_name, d.company, p.month, p.year, p.net_salary, p.status FROM payrolls p JOIN worker_profiles wp ON p.worker_id = wp.id JOIN deployments d ON wp.deployment_id = d.id JOIN job_applications ja ON d.application_id = ja.id JOIN candidate_profiles cp ON ja.candidate_id = cp.id WHERE p.status = 'PENDING';"
+    if ("salary" in q or "payroll" in q or "pay" in q) and ("worker" in q or "employee" in q):
+        return "SELECT d.worker_id_str, cp.full_name, d.company, d.job_role, j.salary AS job_salary, p.month, p.year, p.basic_salary, p.deductions, p.net_salary, p.status FROM worker_profiles wp JOIN deployments d ON wp.deployment_id = d.id JOIN job_applications ja ON d.application_id = ja.id JOIN candidate_profiles cp ON ja.candidate_id = cp.id JOIN jobs j ON ja.job_id = j.id LEFT JOIN payrolls p ON wp.id = p.worker_id WHERE d.is_active = TRUE ORDER BY cp.full_name;"
     if "salary" in q or "payroll" in q:
         return "SELECT month, year, SUM(net_salary) AS total_disbursed, COUNT(*) AS count FROM payrolls GROUP BY month, year ORDER BY year DESC, month DESC;"
 

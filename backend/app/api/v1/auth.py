@@ -271,9 +271,27 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
             User.phone == clean_phone,
             User.phone == f"+91{clean_phone}",
             User.phone == f"91{clean_phone}",
+            User.phone == f"0{clean_phone}",
         ])
 
     user = db.query(User).filter(or_(*conditions)).first()
+
+    # Fallback: if phone is stored in CandidateProfile or SupervisorProfile but User.phone was blank
+    if not user and clean_phone:
+        phone_variants = [clean_phone, f"+91{clean_phone}", f"91{clean_phone}", f"0{clean_phone}"]
+        cp = db.query(CandidateProfile).filter(CandidateProfile.phone.in_(phone_variants)).first()
+        if cp and cp.user:
+            user = cp.user
+        else:
+            sp = db.query(SupervisorProfile).filter(SupervisorProfile.phone.in_(phone_variants)).first()
+            if sp and sp.user:
+                user = sp.user
+        if user and not user.phone:
+            try:
+                user.phone = clean_phone
+                db.commit()
+            except Exception:
+                db.rollback()
 
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(

@@ -175,21 +175,34 @@ def dispatch_sms(to_phone: str, message: str) -> Dict[str, Any]:
                 "x-api-key": textbee_key,
                 "Content-Type": "application/json"
             }
-            resp = requests.post(url, json=payload, headers=headers, timeout=12)
-            try:
-                gateway_response = resp.json()
-            except Exception:
-                gateway_response = {"message": resp.text}
+            resp = None
+            for attempt in range(2):
+                try:
+                    resp = requests.post(url, json=payload, headers=headers, timeout=15)
+                    try:
+                        gateway_response = resp.json()
+                    except Exception:
+                        gateway_response = {"message": resp.text}
+                    if resp.status_code in (200, 201) and (gateway_response.get("success") or gateway_response.get("data") or gateway_response.get("smsBatchId")):
+                        break
+                    # If deviceId failed on attempt 0, retry without deviceId so TextBee uses default online phone
+                    if attempt == 0 and "deviceId" in payload:
+                        payload.pop("deviceId", None)
+                        continue
+                except requests.RequestException:
+                    if attempt == 0:
+                        continue
+                    raise
 
-            if resp.status_code in (200, 201) and (gateway_response.get("success") or gateway_response.get("data") or gateway_response.get("smsBatchId")):
+            if resp and resp.status_code in (200, 201) and (gateway_response.get("success") or gateway_response.get("data") or gateway_response.get("smsBatchId")):
                 gateway_status = "delivered_via_textbee"
                 gateway_message = "SMS dispatched to phone queue via TextBee Android Gateway."
                 print(f"[TEXTBEE SUCCESS] SMS queued for mobile dispatch: {gateway_response}")
             else:
                 gateway_status = "gateway_failed"
                 raw_msg = gateway_response.get("message") or gateway_response.get("error") if isinstance(gateway_response, dict) else str(gateway_response)
-                gateway_message = raw_msg or f"TextBee HTTP {resp.status_code}"
-                print(f"[TEXTBEE WARNING] Gateway rejected ({resp.status_code}): {gateway_message}")
+                gateway_message = raw_msg or f"TextBee HTTP {resp.status_code if resp else 'N/A'}"
+                print(f"[TEXTBEE WARNING] Gateway rejected ({resp.status_code if resp else 'N/A'}): {gateway_message}")
         except Exception as err:
             gateway_status = "gateway_error"
             gateway_message = f"Connection error: {err}"

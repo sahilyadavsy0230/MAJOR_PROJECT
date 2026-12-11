@@ -49,7 +49,17 @@ def apply_for_job(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    if current_user.role not in (UserRole.CANDIDATE,):
+    # If a terminated worker still has a WORKER token/role, auto-restore to CANDIDATE if deployment is inactive
+    if current_user.role == UserRole.WORKER:
+        wp = current_user.worker_profile
+        dep = wp.deployment if wp else None
+        if (wp and wp.terminated_at is not None) or (dep and not dep.is_active):
+            current_user.role = UserRole.CANDIDATE
+            current_user.is_active = True
+            db.commit()
+        else:
+            raise HTTPException(status_code=403, detail="Active workers cannot apply. Only candidates can apply for jobs.")
+    elif current_user.role not in (UserRole.CANDIDATE,):
         raise HTTPException(status_code=403, detail="Only candidates can apply for jobs")
 
     job = db.query(Job).filter(Job.id == job_id, Job.is_active == True).first()
@@ -62,13 +72,15 @@ def apply_for_job(
     if not cp:
         raise HTTPException(status_code=400, detail="Complete your candidate profile first")
 
-    # Check duplicate application
-    existing = db.query(JobApplication).filter(
+    # Check duplicate active application (allow re-applying if previous deployment was terminated or rejected)
+    existing_apps = db.query(JobApplication).filter(
         JobApplication.candidate_id == cp.id,
         JobApplication.job_id == job_id
-    ).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="You have already applied for this job")
+    ).all()
+    for ex in existing_apps:
+        is_terminated_dep = bool(ex.deployment and not ex.deployment.is_active)
+        if ex.status != ApplicationStatus.REJECTED and not is_terminated_dep:
+            raise HTTPException(status_code=400, detail="You have already applied for this job")
 
     app = JobApplication(candidate_id=cp.id, job_id=job_id, status=ApplicationStatus.APPLIED)
     db.add(app)
@@ -79,11 +91,11 @@ def apply_for_job(
 
 @router.get("/my/applications")
 def my_applications(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    """Candidate's own application history."""
+    """Candidate's own application history (newest first)."""
     cp = current_user.candidate_profile
     if not cp:
         return []
-    apps = db.query(JobApplication).filter(JobApplication.candidate_id == cp.id).all()
+    apps = db.query(JobApplication).filter(JobApplication.candidate_id == cp.id).order_by(JobApplication.id.desc()).all()
     return [
         {
             "id": a.id,
@@ -103,6 +115,8 @@ def my_applications(db: Session = Depends(get_db), current_user: User = Depends(
                 "worker_id_str": a.deployment.worker_id_str,
                 "company": a.deployment.company,
                 "job_role": a.deployment.job_role,
+                "is_active": a.deployment.is_active,
+                "termination_reason": a.deployment.termination_reason,
             } if a.deployment else None,
         }
         for a in apps
