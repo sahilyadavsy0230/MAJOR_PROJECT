@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     SMTP_PASS: str = ""         # Set in .env → Gmail App Password
     SMTP_FROM_NAME: str = "Prashant Group HR"
 
+    # SMS Gateway Configuration (TextBee Android SIM Gateway)
+    TEXTBEE_API_KEY: str = ""
+    TEXTBEE_DEVICE_ID: str = ""
+    ANDROID_GATEWAY_URL: str = ""
+
     # Sentry Error Monitoring (production only)
     SENTRY_DSN: str = ""        # Set in .env.production → your Sentry DSN
 

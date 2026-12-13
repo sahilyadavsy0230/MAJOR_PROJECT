@@ -94,9 +94,9 @@ async def register_candidate(
     source: str = Form(None),
     # Profile photo (mandatory)
     profile_photo: UploadFile = File(...),
-    # Mandatory documents
-    aadhaar_card: UploadFile = File(...),
-    pan_card: UploadFile = File(...),
+    # Documents (optional at registration; Aadhaar & PAN submitted after interview selection)
+    aadhaar_card: Optional[UploadFile] = File(None),
+    pan_card: Optional[UploadFile] = File(None),
     # Optional documents
     marksheet_10th: Optional[UploadFile] = File(None),
     marksheet_12th: Optional[UploadFile] = File(None),
@@ -115,9 +115,13 @@ async def register_candidate(
         raise HTTPException(status_code=400, detail="Profile photo must be JPEG/PNG/WebP")
     profile_photo_path, profile_photo_bytes, _ = _save_upload(profile_photo, "photos", allowed_types=img_types)
 
-    # ── Validate mandatory documents BEFORE creating the user ──
-    aadhaar_path, aadhaar_bytes, aadhaar_ext = _save_upload(aadhaar_card, "documents/temp", allowed_types=doc_types)
-    pan_path, pan_bytes, pan_ext = _save_upload(pan_card, "documents/temp", allowed_types=doc_types)
+    # ── Save Aadhaar/PAN only if provided (normally uploaded post-selection) ──
+    aadhaar_data = None
+    if aadhaar_card and aadhaar_card.filename:
+        aadhaar_data = _save_upload(aadhaar_card, "documents/temp", allowed_types=doc_types)
+    pan_data = None
+    if pan_card and pan_card.filename:
+        pan_data = _save_upload(pan_card, "documents/temp", allowed_types=doc_types)
 
     # ── Create User & Profile ─────────────────────────────────
     user = User(email=email, hashed_password=get_password_hash(password), role=UserRole.CANDIDATE)
@@ -190,10 +194,14 @@ async def register_candidate(
     # with a special marker so admin can see during application review.
     doc_entries = []
 
-    aadhaar_perm = move_to_permanent(aadhaar_path, user.id, "aadhaar")
-    pan_perm     = move_to_permanent(pan_path,     user.id, "pan")
-    doc_entries.append(("Aadhaar Card",  aadhaar_perm, aadhaar_bytes, aadhaar_ext, True))
-    doc_entries.append(("PAN Card",      pan_perm,     pan_bytes,     pan_ext,     True))
+    if aadhaar_data:
+        aadhaar_path, aadhaar_bytes, aadhaar_ext = aadhaar_data
+        aadhaar_perm = move_to_permanent(aadhaar_path, user.id, "aadhaar")
+        doc_entries.append(("Aadhaar Card", aadhaar_perm, aadhaar_bytes, aadhaar_ext, True))
+    if pan_data:
+        pan_path, pan_bytes, pan_ext = pan_data
+        pan_perm = move_to_permanent(pan_path, user.id, "pan")
+        doc_entries.append(("PAN Card", pan_perm, pan_bytes, pan_ext, True))
 
     if marksheet_10th and marksheet_10th.filename:
         try:

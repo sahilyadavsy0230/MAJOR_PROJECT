@@ -30,8 +30,17 @@
       <option value="CONTACTED">Contacted</option>
       <option value="RESOLVED">Resolved</option>
     </select>
-    <input type="text" id="searchInput" class="pg-input" placeholder="Search name, phone, message..." style="width:230px;padding:8px 14px;font-size:13px;" oninput="debounceSearch()">
-    <button class="btn-primary" onclick="loadInquiries()" style="padding:8px 14px;font-size:13px;">
+    <input type="text" id="searchInput" class="pg-input" placeholder="Search name, phone, message..." style="width:210px;padding:8px 14px;font-size:13px;" oninput="debounceSearch()">
+    <select id="inqExportPeriod" class="pg-input" style="width:125px;padding:8px 10px;font-size:13px;">
+      <option value="overall">Overall</option>
+      <option value="daily">Daily</option>
+      <option value="weekly">Weekly</option>
+      <option value="monthly">Monthly</option>
+    </select>
+    <button onclick="downloadInquiriesExcel()" class="btn-primary" style="padding:8px 14px;font-size:13px;">
+      <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel
+    </button>
+    <button class="btn-secondary" onclick="loadInquiries()" style="padding:8px 14px;font-size:13px;">
       <i class="bi bi-arrow-clockwise"></i> Refresh
     </button>
   </div>
@@ -41,7 +50,7 @@
 <div class="row g-3 mb-4" id="inquiriesStats">
   <div class="col-6 col-md-3">
     <div class="stat-card">
-      <div class="stat-icon" style="background:linear-gradient(135deg,#EF4623,#f97316);"><i class="bi bi-bell-fill"></i></div>
+      <div class="stat-icon" style="background:linear-gradient(135deg,#1D4ED8,#f97316);"><i class="bi bi-bell-fill"></i></div>
       <div class="stat-val" id="statNew">&mdash;</div>
       <div class="stat-lab">New Inquiries</div>
     </div>
@@ -270,7 +279,7 @@ function renderInquiries() {
     const preview = inq.message ? (inq.message.length > 70 ? inq.message.substring(0, 70) + '...' : inq.message) : '—';
 
     html += `
-      <tr style="${inq.status === 'NEW' ? 'background:rgba(239,70,35,0.03);' : ''}">
+      <tr style="${inq.status === 'NEW' ? 'background:rgba(29,78,216,0.03);' : ''}">
         <td><strong style="color:var(--coral);font-size:12px;">#${inq.id}</strong></td>
         <td>
           <div style="font-weight:700;color:var(--ink);">${escapeHtml(inq.name)}</div>
@@ -388,6 +397,19 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function downloadInquiriesExcel() {
+  const period = document.getElementById('inqExportPeriod').value || 'overall';
+  const token = localStorage.getItem('token');
+  fetch(`/api/v1/admin/inquiries/export?period=${period}`, {
+    headers: { 'Authorization': 'Bearer ' + token }
+  }).then(r => r.blob()).then(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Prashant_Group_Inquiries_${period}.xlsx`;
+    a.click();
+  });
 }
 
 // Initial load

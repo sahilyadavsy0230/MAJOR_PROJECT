@@ -6,16 +6,16 @@
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --coral:       #EF4623;
-  --coral-hover: #d83a19;
-  --coral-light: rgba(239,70,35,0.1);
-  --coral-mid:   rgba(239,70,35,0.22);
+  --coral:       #1D4ED8;
+  --coral-hover: #1E40AF;
+  --coral-light: rgba(29,78,216,0.1);
+  --coral-mid:   rgba(29,78,216,0.22);
   --ink:         #2D3B42;
   --ink-80:      rgba(45,59,66,0.8);
   --ink-60:      rgba(45,59,66,0.6);
   --ink-10:      rgba(45,59,66,0.1);
   --ink-05:      rgba(45,59,66,0.05);
-  --peach:       #FDF1EE;
+  --peach:       #EFF6FF;
   --white:       #FFFFFF;
   --off-white:   #FAFBFC;
   --font-serif:  'Instrument Serif', Georgia, serif;
@@ -149,7 +149,7 @@ img { max-width: 100%; }
 .btn-nav-cta:hover {
   background: var(--coral-hover);
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(239,70,35,0.35);
+  box-shadow: 0 10px 28px rgba(29,78,216,0.35);
 }
 
 /* Mobile toggle */
@@ -206,7 +206,7 @@ a.btn-primary:hover,
 button.btn-primary:hover {
   background: var(--coral-hover) !important;
   transform: translateY(-2px) !important;
-  box-shadow: 0 12px 28px rgba(239,70,35,0.35) !important;
+  box-shadow: 0 12px 28px rgba(29,78,216,0.35) !important;
 }
 .btn-primary:active { transform: translateY(0) !important; }
 .btn-primary:disabled { opacity: 0.7 !important; cursor: not-allowed; }
@@ -270,7 +270,7 @@ a.btn-white-outline {
 }
 .hero-badge {
   display: inline-flex; align-items: center; gap: 8px;
-  background: var(--peach); border: 1px solid rgba(239,70,35,0.25);
+  background: var(--peach); border: 1px solid rgba(29,78,216,0.25);
   border-radius: var(--radius-pill); padding: 7px 18px;
   font-size: 13px; font-weight: 700; color: var(--coral);
   margin-bottom: 1.5rem;
@@ -326,7 +326,7 @@ a.btn-white-outline {
 .bento-card.dark h1,.bento-card.dark h2,.bento-card.dark h3,.bento-card.dark h4 {
   color: #fff !important;
 }
-.bento-card.peach { background: var(--peach); border: 1px solid rgba(239,70,35,0.1); }
+.bento-card.peach { background: var(--peach); border: 1px solid rgba(29,78,216,0.1); }
 .bento-card.span-2 { grid-column: span 2; }
 
 /* ── ICON BOX ──────────────────────────────────────────────── */
@@ -373,7 +373,7 @@ a.btn-white-outline {
 }
 .job-card:hover {
   border-color: var(--coral);
-  box-shadow: 0 14px 40px rgba(239,70,35,0.1);
+  box-shadow: 0 14px 40px rgba(29,78,216,0.1);
   transform: translateY(-3px);
 }
 .job-card-meta { display:flex; flex-direction:column; gap:8px; margin:1rem 0; font-size:14px; color:var(--ink-60); }
@@ -473,10 +473,10 @@ textarea.pg-input { resize: vertical; }
 }
 .page-hero::before {
   content:''; position:absolute; top:0; right:0; width:50%; height:100%;
-  background: radial-gradient(circle at top right, rgba(239,70,35,0.22), transparent 70%);
+  background: radial-gradient(circle at top right, rgba(29,78,216,0.22), transparent 70%);
 }
 .page-hero h1 { color:#fff !important; }
-.page-hero .hero-badge { background:rgba(253,241,238,0.1); color:var(--peach) !important; border-color:rgba(239,70,35,0.3); }
+.page-hero .hero-badge { background:rgba(253,241,238,0.1); color:var(--peach) !important; border-color:rgba(29,78,216,0.3); }
 .page-hero p  { color:rgba(255,255,255,0.7) !important; }
 
 /* ── FOOTER ────────────────────────────────────────────────── */
@@ -636,7 +636,7 @@ textarea.pg-input { resize: vertical; }
 }
 .candidate-card:hover {
   border-color: var(--coral);
-  box-shadow: 0 8px 28px rgba(239,70,35,0.1);
+  box-shadow: 0 8px 28px rgba(29,78,216,0.1);
   transform: translateY(-2px);
 }
 
@@ -681,4 +681,30 @@ textarea.pg-input { resize: vertical; }
   .nav-toggle { display:flex !important; }
   .hero-title { font-size:clamp(2.8rem,10vw,5rem) !important; }
   .section-heading { font-size:clamp(1.8rem,8vw,3rem) !important; }
+}
+
+
+/* ── Centered Background Logo Watermark ── */
+.pg-center-watermark {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, 65vw);
+  height: min(460px, 65vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.06;
+}
+.pg-center-watermark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+main, .main-content, header.pg-navbar, footer.pg-footer {
+  position: relative;
+  z-index: 1;
 }

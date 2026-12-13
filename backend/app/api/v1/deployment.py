@@ -49,6 +49,20 @@ def deploy_candidate(
     if app.deployment:
         raise HTTPException(status_code=400, detail="Candidate is already deployed")
 
+    # Enforce Aadhaar Card & PAN Card upload + Admin verification before deployment
+    from backend.app.models.document import Document, DocumentStatus
+    docs = db.query(Document).filter(
+        (Document.application_id == app.id) | (Document.uploaded_by_user_id == app.candidate.user_id)
+    ).all()
+    verified_types = {d.document_type.strip().lower() for d in docs if d.status == DocumentStatus.VERIFIED}
+    has_aadhaar = any("aadhaar" in t for t in verified_types)
+    has_pan = any("pan" in t for t in verified_types)
+    if not (has_aadhaar and has_pan):
+        raise HTTPException(
+            status_code=400,
+            detail="Candidate's Aadhaar Card and PAN Card must be uploaded and VERIFIED by Admin before deployment."
+        )
+
     # Validate supervisor if assigned
     sup_name = "Supervisor – Prashant Group"
     if supervisor_id:

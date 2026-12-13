@@ -24,7 +24,7 @@
   }
   .sup-list-item:hover, .sup-list-item.active {
     border-color: var(--coral);
-    box-shadow: 0 4px 12px rgba(239,70,35,0.12);
+    box-shadow: 0 4px 12px rgba(29,78,216,0.12);
     transform: translateY(-2px);
   }
   .pulse-online {
@@ -59,7 +59,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #EF4623;
+    background: #1D4ED8;
     color: #fff;
     font-size: 14px;
     border-radius: 50%;
@@ -221,7 +221,7 @@ function renderMarkers() {
     if (!isNaN(lat) && !isNaN(lng)) {
       bounds.push([lat, lng]);
 
-      const statusColor = s.is_online ? '#16A34A' : (s.minutes_ago !== null && s.minutes_ago <= 30 ? '#D97706' : '#EF4623');
+      const statusColor = s.is_online ? '#16A34A' : (s.minutes_ago !== null && s.minutes_ago <= 30 ? '#D97706' : '#1D4ED8');
       const statusText = s.is_online ? 'ðŸŸ¢ Live Active' : (s.minutes_ago !== null ? `ðŸŸ¡ Active ${s.minutes_ago}m ago` : 'ðŸ”´ Offline / Site GPS');
 
       const customIcon = L.divIcon({

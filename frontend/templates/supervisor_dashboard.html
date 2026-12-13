@@ -33,7 +33,7 @@
     width: 72px;
     height: 72px;
     border-radius: 50%;
-    background: rgba(239, 70, 35, 0.15);
+    background: rgba(29, 78, 216, 0.15);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -43,9 +43,9 @@
     animation: pulseGps 1.8s infinite;
   }
   @keyframes pulseGps {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 70, 35, 0.5); }
-    70% { transform: scale(1.05); box-shadow: 0 0 0 14px rgba(239, 70, 35, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 70, 35, 0); }
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(29, 78, 216, 0.5); }
+    70% { transform: scale(1.05); box-shadow: 0 0 0 14px rgba(29, 78, 216, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(29, 78, 216, 0); }
   }
 </style>
 {% endblock %}
@@ -108,7 +108,7 @@
       </p>
     </div>
     <div class="d-flex flex-column align-items-end gap-2">
-      <div id="gpsStatusPill" style="font-size:12px;background:rgba(239,70,35,0.15);color:var(--coral);border:1px solid rgba(239,70,35,0.3);padding:6px 14px;border-radius:20px;display:flex;align-items:center;gap:6px;">
+      <div id="gpsStatusPill" style="font-size:12px;background:rgba(29,78,216,0.15);color:var(--coral);border:1px solid rgba(29,78,216,0.3);padding:6px 14px;border-radius:20px;display:flex;align-items:center;gap:6px;">
         <i class="bi bi-geo-alt-fill"></i> <span id="gpsStatusText">Detecting GPS...</span>
       </div>
       <div class="d-flex gap-2">
@@ -141,7 +141,7 @@
   </div>
   <div class="col-md-3 col-6">
     <div class="stat-card">
-      <div class="stat-icon" style="background: #FDF1EE; color: #DC2626;"><i class="bi bi-x-circle-fill"></i></div>
+      <div class="stat-icon" style="background: #EFF6FF; color: #DC2626;"><i class="bi bi-x-circle-fill"></i></div>
       <div class="stat-val" id="statAbsent" style="color: #DC2626;">0</div>
       <div class="stat-lbl">Absent / Leave</div>
     </div>
@@ -330,9 +330,9 @@ function requestGPS(isUserClick = false) {
       currentGPS.lng = null;
 
       overlay.style.display = 'flex';
-      statusPill.style.background = 'rgba(239,70,35,0.15)';
+      statusPill.style.background = 'rgba(29,78,216,0.15)';
       statusPill.style.color = 'var(--coral)';
-      statusPill.style.borderColor = 'rgba(239,70,35,0.3)';
+      statusPill.style.borderColor = 'rgba(29,78,216,0.3)';
       statusText.textContent = 'GPS Inactive (Required)';
 
       let errorMsg = 'Please enable device GPS / Location permissions to continue.';
@@ -379,7 +379,7 @@ function handleGpsLoss() {
   const overlay = document.getElementById('gpsLockOverlay');
   overlay.style.display = 'flex';
   document.getElementById('gpsStatusText').textContent = 'GPS Lost';
-  document.getElementById('gpsStatusPill').style.background = 'rgba(239,70,35,0.15)';
+  document.getElementById('gpsStatusPill').style.background = 'rgba(29,78,216,0.15)';
   document.getElementById('gpsStatusPill').style.color = 'var(--coral)';
   
   let countdown = 15;
@@ -511,7 +511,7 @@ function renderAttendanceTable(records) {
 
     const statusClass = {
       'PRESENT': 'background:#EBF8F2; color:#16A34A;',
-      'ABSENT': 'background:#FDF1EE; color:#DC2626;',
+      'ABSENT': 'background:#EFF6FF; color:#DC2626;',
       'HALF_DAY': 'background:#FEF3C7; color:#D97706;',
       'LEAVE': 'background:#F3F4F6; color:#6B7280;',
       'NOT_MARKED': 'background:#FFFBEB; color:#B45309;'
