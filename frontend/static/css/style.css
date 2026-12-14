@@ -6,18 +6,18 @@
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --coral:       #1D4ED8;
-  --coral-hover: #1E40AF;
-  --coral-light: rgba(29,78,216,0.1);
-  --coral-mid:   rgba(29,78,216,0.22);
+  --coral:       #2563EB;
+  --coral-hover: #1D4ED8;
+  --coral-light: rgba(37,99,235,0.1);
+  --coral-mid:   rgba(37,99,235,0.22);
   --ink:         #2D3B42;
   --ink-80:      rgba(45,59,66,0.8);
   --ink-60:      rgba(45,59,66,0.6);
-  --ink-10:      rgba(45,59,66,0.1);
+  --ink-10:      #E5E7EB;
   --ink-05:      rgba(45,59,66,0.05);
   --peach:       #EFF6FF;
   --white:       #FFFFFF;
-  --off-white:   #FAFBFC;
+  --off-white:   #FFFFFF;
   --font-serif:  'Instrument Serif', Georgia, serif;
   --font-sans:   'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ease-fast:   300ms cubic-bezier(0.16,1,0.3,1);
@@ -684,34 +684,72 @@ textarea.pg-input { resize: vertical; }
 }
 
 
-/* ── Centered Full-Screen Background Logo Watermark (z-index behind entire project) ── */
+/* ── Centered Full-Screen Background Logo Watermark (z-index: 0 behind z-index: 1 content) ── */
 html {
-  background-color: #ffffff;
+  background-color: #FFFFFF;
 }
 body {
   background: transparent !important;
 }
 .pg-center-watermark {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(85vw, 85vh);
+  height: min(85vw, 85vh);
+  max-width: 90vw;
+  max-height: 90vh;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  z-index: -1;
+  z-index: 0;
   opacity: 0.08;
 }
 .pg-center-watermark img {
-  width: 92vw;
-  height: 92vh;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
 }
 main, .main-content, header.pg-navbar, footer.pg-footer, .section {
   position: relative;
   z-index: 1;
 }
+.sidebar {
+  z-index: 100;
+}
 .bento-card, .content-card, .stat-card, .job-card, .candidate-card {
-  background-color: rgba(255, 255, 255, 0.90) !important;
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: #E5E7EB;
+}
+
+/* ── Consistent Blue + White Focus, Toggle, Checkbox & Progress States ── */
+.pg-input:focus, .form-control:focus, .form-select:focus {
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16) !important;
+  outline: none !important;
+}
+input[type="checkbox"], input[type="radio"] {
+  accent-color: #2563EB;
+}
+.form-check-input:checked {
+  background-color: #2563EB !important;
+  border-color: #2563EB !important;
+}
+.form-check-input:focus {
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16) !important;
+}
+.progress-bar {
+  background-color: #2563EB !important;
+}
+.spinner-border.text-coral {
+  color: #2563EB !important;
+}
+.sidebar-link.active, .sidebar-link:hover {
+  color: #2563EB !important;
+  background-color: #EFF6FF !important;
 }

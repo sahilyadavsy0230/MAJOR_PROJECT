@@ -50,7 +50,7 @@
 <div class="row g-3 mb-4" id="inquiriesStats">
   <div class="col-6 col-md-3">
     <div class="stat-card">
-      <div class="stat-icon" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6);"><i class="bi bi-bell-fill"></i></div>
+      <div class="stat-icon" style="background:linear-gradient(135deg,#2563EB,#3B82F6);"><i class="bi bi-bell-fill"></i></div>
       <div class="stat-val" id="statNew">&mdash;</div>
       <div class="stat-lab">New Inquiries</div>
     </div>
@@ -184,13 +184,13 @@ function debounceSearch() {
 
 function getBadge(status) {
   if (status === 'NEW') return '<span class="status-pill status-rejected" style="background:#FEE2E2;color:#DC2626;font-weight:700;"><i class="bi bi-circle-fill me-1" style="font-size:8px;"></i> NEW</span>';
-  if (status === 'CONTACTED') return '<span class="status-pill status-interview" style="background:#FEF3C7;color:#D97706;font-weight:700;"><i class="bi bi-telephone-fill me-1"></i> CONTACTED</span>';
+  if (status === 'CONTACTED') return '<span class="status-pill status-interview" style="background:#EFF6FF;color:#2563EB;font-weight:700;"><i class="bi bi-telephone-fill me-1"></i> CONTACTED</span>';
   if (status === 'RESOLVED') return '<span class="status-pill status-selected" style="background:#D1FAE5;color:#059669;font-weight:700;"><i class="bi bi-check2-circle me-1"></i> RESOLVED</span>';
   return `<span class="status-pill">${status}</span>`;
 }
 
 function getCategoryPill(subject) {
-  let style = 'background:#EFF6FF;color:#1D4ED8;';
+  let style = 'background:#EFF6FF;color:#2563EB;';
   let icon = 'bi-tag-fill';
   if (subject.includes('Company') || subject.includes('Client')) {
     style = 'background:#F3E8FF;color:#7E22CE;';
@@ -291,7 +291,7 @@ function renderInquiries() {
         <td>${getCategoryPill(inq.subject)}</td>
         <td>
           <div style="font-size:13px;color:var(--ink-80);max-width:320px;">${escapeHtml(preview)}</div>
-          ${inq.admin_notes ? `<div style="font-size:11px;color:#d97706;margin-top:2px;"><i class="bi bi-sticky-fill me-1"></i>Note: ${escapeHtml(inq.admin_notes.substring(0,40))}...</div>` : ''}
+          ${inq.admin_notes ? `<div style="font-size:11px;color:#2563EB;margin-top:2px;"><i class="bi bi-sticky-fill me-1"></i>Note: ${escapeHtml(inq.admin_notes.substring(0,40))}...</div>` : ''}
         </td>
         <td style="font-size:12px;color:var(--ink-60);white-space:nowrap;">${dateStr}</td>
         <td>${getBadge(inq.status)}</td>

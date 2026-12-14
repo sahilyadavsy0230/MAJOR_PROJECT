@@ -148,8 +148,8 @@
   </div>
   <div class="col-md-3 col-6">
     <div class="stat-card">
-      <div class="stat-icon" style="background: #FEF3C7; color: #D97706;"><i class="bi bi-clock-history"></i></div>
-      <div class="stat-val" id="statPending" style="color: #D97706;">0</div>
+      <div class="stat-icon" style="background: #EFF6FF; color: #2563EB;"><i class="bi bi-clock-history"></i></div>
+      <div class="stat-val" id="statPending" style="color: #2563EB;">0</div>
       <div class="stat-lbl">Pending Attendance</div>
     </div>
   </div>
@@ -512,7 +512,7 @@ function renderAttendanceTable(records) {
     const statusClass = {
       'PRESENT': 'background:#EBF8F2; color:#16A34A;',
       'ABSENT': 'background:#EFF6FF; color:#DC2626;',
-      'HALF_DAY': 'background:#FEF3C7; color:#D97706;',
+      'HALF_DAY': 'background:#EFF6FF; color:#2563EB;',
       'LEAVE': 'background:#F3F4F6; color:#6B7280;',
       'NOT_MARKED': 'background:#FFFBEB; color:#B45309;'
     }[r.status] || '';
@@ -557,7 +557,7 @@ function renderAttendanceTable(records) {
             <button onclick="markWorker(${r.worker_profile_id}, 'ABSENT')" class="btn-primary" style="padding:5px 10px;font-size:11px;background:#DC2626;box-shadow:none;" title="Mark Absent">
               <i class="bi bi-x-lg"></i> Absent
             </button>
-            <button onclick="markWorker(${r.worker_profile_id}, 'HALF_DAY')" class="btn-secondary" style="padding:5px 10px;font-size:11px;border-color:#D97706;color:#D97706;" title="Mark Half Day">
+            <button onclick="markWorker(${r.worker_profile_id}, 'HALF_DAY')" class="btn-secondary" style="padding:5px 10px;font-size:11px;border-color:#2563EB;color:#2563EB;" title="Mark Half Day">
               ½ Day
             </button>
           </div>
@@ -764,8 +764,8 @@ function renderSupComplaints(complaints) {
     return;
   }
   list.innerHTML = complaints.map(c => {
-    const statusColors = {OPEN:'#D97706',IN_PROGRESS:'#2563EB',RESOLVED:'#16A34A',CLOSED:'#6B7280'};
-    const statusBg = {OPEN:'#FEF3C7',IN_PROGRESS:'#EFF6FF',RESOLVED:'#EBF8F2',CLOSED:'#F3F4F6'};
+    const statusColors = {OPEN:'#2563EB',IN_PROGRESS:'#2563EB',RESOLVED:'#16A34A',CLOSED:'#6B7280'};
+    const statusBg = {OPEN:'#EFF6FF',IN_PROGRESS:'#EFF6FF',RESOLVED:'#EBF8F2',CLOSED:'#F3F4F6'};
     const sc = statusColors[c.status] || '#6B7280', sb = statusBg[c.status] || '#F3F4F6';
     const dateStr = c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
     const myReplyHtml = c.supervisor_reply

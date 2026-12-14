@@ -127,7 +127,7 @@
             <strong id="attAbsent">&mdash;</strong>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span style="display:flex;align-items:center;gap:8px;font-size:13px;"><span style="width:12px;height:12px;border-radius:3px;background:#d97706;display:inline-block;"></span> Half Day</span>
+            <span style="display:flex;align-items:center;gap:8px;font-size:13px;"><span style="width:12px;height:12px;border-radius:3px;background:#2563EB;display:inline-block;"></span> Half Day</span>
             <strong id="attHalf">&mdash;</strong>
           </div>
         </div>
@@ -182,7 +182,7 @@ Chart.defaults.color = '#666';
 let companyChart = null, funnelChartObj = null, attendanceChartObj = null, monthlyChartObj = null;
 
 const COMPANY_PALETTE = [
-  '#c0392b','#2D3B42','#16a085','#8e44ad','#d97706','#1e40af','#065f46','#7c3aed',
+  '#c0392b','#2D3B42','#16a085','#8e44ad','#2563EB','#1e40af','#065f46','#7c3aed',
   '#b45309','#0e7490','#be185d','#15803d','#6d28d9','#b91c1c','#0369a1',
 ];
 
@@ -268,7 +268,7 @@ async function loadAnalytics() {
       labels: ['Present','Absent','Half Day'],
       datasets: [{
         data: [att.present || 0, att.absent || 0, att.half_day || 0],
-        backgroundColor: ['#16a34a','#dc2626','#d97706'],
+        backgroundColor: ['#16a34a','#dc2626','#2563EB'],
         borderWidth: 2, borderColor: '#fff', hoverOffset: 4
       }]
     },

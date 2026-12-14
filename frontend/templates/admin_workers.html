@@ -55,7 +55,7 @@
         <p id="workerAttendanceMeta" style="margin:4px 0 0;font-size:13px;color:var(--ink-60);">Loading...</p>
       </div>
       <div class="d-flex align-items-center gap-2">
-        <button onclick="downloadWorkerAttPdf()" class="btn-primary" style="padding:6px 14px;font-size:12px;background:#1D4ED8;border-color:#1D4ED8;display:inline-flex;align-items:center;gap:6px;">
+        <button onclick="downloadWorkerAttPdf()" class="btn-primary" style="padding:6px 14px;font-size:12px;background:#2563EB;border-color:#2563EB;display:inline-flex;align-items:center;gap:6px;">
           <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF Statement
         </button>
         <button onclick="downloadWorkerAttCsv()" class="btn-secondary" style="padding:6px 14px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
@@ -70,7 +70,7 @@
       <div class="col-3"><div style="background:var(--ink-02);border:1px solid var(--ink-05);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;">Total Days</div><div id="attStatTotal" style="font-size:18px;font-weight:700;">0</div></div></div>
       <div class="col-3"><div style="background:#EBF8F2;border:1px solid rgba(22,163,74,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#16A34A;text-transform:uppercase;">Present</div><div id="attStatPresent" style="font-size:18px;font-weight:700;color:#16A34A;">0</div></div></div>
       <div class="col-3"><div style="background:#EFF6FF;border:1px solid rgba(220,38,38,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#DC2626;text-transform:uppercase;">Absent</div><div id="attStatAbsent" style="font-size:18px;font-weight:700;color:#DC2626;">0</div></div></div>
-      <div class="col-3"><div style="background:#FEF3C7;border:1px solid rgba(217,119,6,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#D97706;text-transform:uppercase;">Half / Leave</div><div id="attStatHalf" style="font-size:18px;font-weight:700;color:#D97706;">0</div></div></div>
+      <div class="col-3"><div style="background:#EFF6FF;border:1px solid rgba(37,99,235,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#2563EB;text-transform:uppercase;">Half / Leave</div><div id="attStatHalf" style="font-size:18px;font-weight:700;color:#2563EB;">0</div></div></div>
     </div>
 
     <!-- View Switcher Tabs -->
@@ -283,7 +283,7 @@ function renderWorkerCard(w) {
   let actions = w.is_active ? `
     <button class="wca-btn" onclick="openWorkerAttendance(${w.id})"><i class="bi bi-clipboard2-check me-1"></i>Attendance</button>
     <button class="wca-btn" onclick="openPayroll(${w.id})"><i class="bi bi-cash-coin me-1"></i>Payroll</button>
-    <button class="wca-btn" style="color:#1D4ED8;" onclick="openShiftJobModal(${w.id},'${escapeHtml(w.full_name)}','${escapeHtml(w.company)}','${escapeHtml(w.job_role)}','${escapeHtml(w.shift)}','${escapeHtml(w.area||'')}')"><i class="bi bi-arrow-left-right me-1"></i>Shift Job</button>
+    <button class="wca-btn" style="color:#2563EB;" onclick="openShiftJobModal(${w.id},'${escapeHtml(w.full_name)}','${escapeHtml(w.company)}','${escapeHtml(w.job_role)}','${escapeHtml(w.shift)}','${escapeHtml(w.area||'')}')"><i class="bi bi-arrow-left-right me-1"></i>Shift Job</button>
     <button class="wca-btn danger" onclick="openWorkerTerminateModal(${w.id},'${escapeHtml(w.full_name)}','${escapeHtml(w.worker_id_str||'')}','${escapeHtml(w.company)}')"><i class="bi bi-person-x me-1"></i>Terminate</button>
   ` : `
     <button class="wca-btn" onclick="openWorkerAttendance(${w.id})"><i class="bi bi-clipboard2-check me-1"></i>Attendance</button>
@@ -395,7 +395,7 @@ async function openWorkerAttendance(workerId) {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No attendance logs recorded yet.</td></tr>';
   } else {
     tbody.innerHTML = res.records.map(r => {
-      const sc = {'PRESENT':'background:#EBF8F2;color:#16A34A;','ABSENT':'background:#EFF6FF;color:#DC2626;','HALF_DAY':'background:#FEF3C7;color:#D97706;','LEAVE':'background:#F3F4F6;color:#6B7280;'}[r.status]||'';
+      const sc = {'PRESENT':'background:#EBF8F2;color:#16A34A;','ABSENT':'background:#EFF6FF;color:#DC2626;','HALF_DAY':'background:#EFF6FF;color:#2563EB;','LEAVE':'background:#F3F4F6;color:#6B7280;'}[r.status]||'';
       const gpsHtml = (r.latitude&&r.longitude) ? `<a href="https://www.google.com/maps?q=${r.latitude},${r.longitude}" target="_blank" style="color:var(--coral);font-weight:600;text-decoration:none;font-size:12px;"><i class="bi bi-geo-alt-fill"></i> ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</a>${r.location_address?`<div style="font-size:11px;color:var(--ink-60);">${escapeHtml(r.location_address)}</div>`:''}` : '<span style="color:var(--ink-40);font-size:12px;">No GPS</span>';
       return `<tr><td style="font-weight:600;">${r.date}</td><td><span class="status-pill" style="${sc}">${r.status}</span></td><td style="font-size:13px;">${r.check_in?r.check_in.substring(0,5):'—'}</td><td style="font-size:13px;">${r.check_out?r.check_out.substring(0,5):'—'}</td><td>${gpsHtml}</td></tr>`;
     }).join('');
@@ -408,7 +408,7 @@ async function openWorkerAttendance(workerId) {
   } else {
     payTbody.innerHTML = res.payrolls.map(p => {
       const isPaid = (p.status||'PAID').toUpperCase() === 'PAID';
-      const stPill = isPaid ? '<span class="status-pill" style="background:#EBF8F2;color:#16A34A;"><i class="bi bi-check-circle me-1"></i>PAID</span>' : '<span class="status-pill" style="background:#FEF3C7;color:#D97706;"><i class="bi bi-clock me-1"></i>PENDING</span>';
+      const stPill = isPaid ? '<span class="status-pill" style="background:#EBF8F2;color:#16A34A;"><i class="bi bi-check-circle me-1"></i>PAID</span>' : '<span class="status-pill" style="background:#EFF6FF;color:#2563EB;"><i class="bi bi-clock me-1"></i>PENDING</span>';
       return `<tr>
         <td style="font-weight:600;">${escapeHtml(p.month)} ${p.year}</td>
         <td>₹${p.basic_salary.toLocaleString()}</td>
