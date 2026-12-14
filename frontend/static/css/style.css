@@ -1364,11 +1364,14 @@ body {
 
 main,
 .main-content,
-header.pg-navbar,
 footer.pg-footer,
 .section {
   position: relative;
   z-index: 1;
+}
+
+header.pg-navbar {
+  z-index: 1050 !important;
 }
 
 .sidebar {
