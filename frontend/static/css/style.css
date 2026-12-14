@@ -684,27 +684,34 @@ textarea.pg-input { resize: vertical; }
 }
 
 
-/* ── Centered Background Logo Watermark ── */
+/* ── Centered Full-Screen Background Logo Watermark (z-index behind entire project) ── */
+html {
+  background-color: #ffffff;
+}
+body {
+  background: transparent !important;
+}
 .pg-center-watermark {
   position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(460px, 65vw);
-  height: min(460px, 65vw);
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  z-index: 0;
-  opacity: 0.06;
+  z-index: -1;
+  opacity: 0.08;
 }
 .pg-center-watermark img {
-  width: 100%;
-  height: 100%;
+  width: 92vw;
+  height: 92vh;
   object-fit: contain;
 }
-main, .main-content, header.pg-navbar, footer.pg-footer {
+main, .main-content, header.pg-navbar, footer.pg-footer, .section {
   position: relative;
   z-index: 1;
+}
+.bento-card, .content-card, .stat-card, .job-card, .candidate-card {
+  background-color: rgba(255, 255, 255, 0.90) !important;
 }

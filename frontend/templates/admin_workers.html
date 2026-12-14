@@ -475,7 +475,7 @@ function downloadWorkersExcel() {
   });
 }
 
-function openShiftJobModal(wid, name, company, role, shift, area) {
+async function openShiftJobModal(wid, name, company, role, shift, area) {
   let modal = document.getElementById('shiftJobModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -490,7 +490,7 @@ function openShiftJobModal(wid, name, company, role, shift, area) {
         <p id="shiftWorkerSubtitle" style="font-size:13px;color:var(--ink-60);margin-bottom:1rem;"></p>
         <form id="shiftJobForm">
           <input type="hidden" name="worker_id" id="shiftWorkerId">
-          <div class="mb-2"><label class="pg-form-label">New Company *</label><input type="text" name="company" id="shiftCompany" class="pg-input" required></div>
+          <div class="mb-2"><label class="pg-form-label">Select Target Company *</label><select name="company" id="shiftCompany" class="pg-input" required></select></div>
           <div class="mb-2"><label class="pg-form-label">New Job Role *</label><input type="text" name="job_role" id="shiftRole" class="pg-input" required></div>
           <div class="row g-2 mb-2">
             <div class="col-6"><label class="pg-form-label">Shift</label><select name="shift" id="shiftShift" class="pg-input"><option value="Day">Day</option><option value="Night">Night</option><option value="Rotational">Rotational</option></select></div>
@@ -513,9 +513,25 @@ function openShiftJobModal(wid, name, company, role, shift, area) {
       }
     });
   }
+
+  // Populate dropdown with all existing companies from jobs & deployed workers
+  const companySet = new Set();
+  if (company) companySet.add(company);
+  (allWorkers || []).forEach(w => { if (w.company) companySet.add(w.company); });
+  try {
+    const jobsRes = await fetch('/api/v1/jobs/');
+    if (jobsRes.ok) {
+      const jobsList = await jobsRes.json();
+      jobsList.forEach(j => { if (j.company) companySet.add(j.company); });
+    }
+  } catch (e) {}
+
+  const sel = document.getElementById('shiftCompany');
+  sel.innerHTML = Array.from(companySet).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  sel.value = company;
+
   document.getElementById('shiftWorkerId').value = wid;
   document.getElementById('shiftWorkerSubtitle').textContent = `Worker: ${name} (Currently: ${role} at ${company})`;
-  document.getElementById('shiftCompany').value = company;
   document.getElementById('shiftRole').value = role;
   document.getElementById('shiftShift').value = shift || 'Day';
   document.getElementById('shiftArea').value = area || '';

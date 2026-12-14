@@ -11,7 +11,7 @@ Comprehensive Admin Router:
 - Job CRUD
 """
 import os, uuid
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Form, Response, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, distinct
@@ -1185,7 +1185,7 @@ def shift_worker_job(
         dep.supervisor_id = supervisor_id
     if joining_date and joining_date.strip():
         try:
-            dep.joining_date = datetime.datetime.strptime(joining_date.strip(), "%Y-%m-%d").date()
+            dep.joining_date = datetime.strptime(joining_date.strip(), "%Y-%m-%d").date()
         except Exception:
             pass
     dep.is_active = True
@@ -1255,14 +1255,14 @@ def export_workers_excel(
     from backend.app.services.excel_service import build_xlsx_bytes
 
     p = period.lower().strip()
-    today = datetime.date.today()
+    today = date.today()
     cutoff = None
     if p == "daily":
         cutoff = today
     elif p == "weekly":
-        cutoff = today - datetime.timedelta(days=7)
+        cutoff = today - timedelta(days=7)
     elif p == "monthly":
-        cutoff = today - datetime.timedelta(days=30)
+        cutoff = today - timedelta(days=30)
 
     workers = db.query(WorkerProfile).order_by(WorkerProfile.id.desc()).all()
     headers = [
@@ -1799,14 +1799,14 @@ def export_inquiries_excel(
     from backend.app.services.excel_service import build_xlsx_bytes
 
     p = period.lower().strip()
-    now = datetime.datetime.now()
+    now = datetime.now()
     cutoff = None
     if p == "daily":
-        cutoff = now - datetime.timedelta(days=1)
+        cutoff = now - timedelta(days=1)
     elif p == "weekly":
-        cutoff = now - datetime.timedelta(days=7)
+        cutoff = now - timedelta(days=7)
     elif p == "monthly":
-        cutoff = now - datetime.timedelta(days=30)
+        cutoff = now - timedelta(days=30)
 
     query = db.query(ContactInquiry)
     if cutoff:
