@@ -75,7 +75,7 @@ def test_weak_password_rejected_on_registration(client):
         files={"profile_photo": ("photo.png", io.BytesIO(png_bytes), "image/png")},
     )
     assert res.status_code == 400
-    assert "6 characters" in res.json().get("detail", "")
+    assert "8 characters" in res.json().get("detail", "")
 
 
 def test_spoofed_mime_upload_rejected_by_magic_bytes(client):

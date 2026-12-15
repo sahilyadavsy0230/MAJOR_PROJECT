@@ -16,7 +16,7 @@ from backend.app.models.document import Document, DocumentStatus
 from backend.app.security.auth import (
     get_password_hash, verify_password, create_access_token,
     create_password_reset_token, verify_password_reset_token,
-    get_current_active_user
+    get_current_active_user, validate_password_strength
 )
 from backend.app.services.email_service import send_password_reset_email
 from backend.app.config import settings
@@ -46,7 +46,7 @@ def _save_upload(upload: UploadFile, subfolder: str, max_mb: int = 10, allowed_t
     content = upload.file.read()
     if len(content) > max_mb * 1024 * 1024:
         raise HTTPException(status_code=400, detail=f"File {upload.filename} too large (max {max_mb} MB)")
-    is_pdf = content.startswith(b"%PDF-")
+    is_pdf = content.startswith(b"%PDF-") and b"%%EOF" in content[-1024:]
     is_jpeg = content.startswith(b"\xff\xd8\xff")
     is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
     is_webp = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
@@ -109,9 +109,8 @@ async def register_candidate(
     graduation_certificate: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db)
 ):
-    # Enforce minimum password length on registration
-    if not password or len(password.strip()) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+    # Enforce strong password policy (min 8 chars, letter + digit, <= 72 bytes)
+    validate_password_strength(password)
 
     # Check duplicate email
     if db.query(User).filter(User.email == email).first():
@@ -288,7 +287,8 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
             )
 
     expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    token = create_access_token(data={"sub": user.email, "role": user.role}, expires_delta=expires)
+    tv = getattr(user, "token_version", 1) or 1
+    token = create_access_token(data={"sub": user.email, "role": user.role, "tv": tv}, expires_delta=expires)
     return {"access_token": token, "token_type": "bearer", "role": user.role}
 
 
@@ -296,13 +296,14 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
 @router.post("/logout")
 def logout_user(
     db: Session = Depends(get_db),
-    current_user: User = Depends(__import__('backend.app.security.auth', fromlist=['get_current_active_user']).get_current_active_user)
+    current_user: User = Depends(get_current_active_user)
 ):
-    """Marks supervisor offline and terminates active session tracking."""
+    """Revokes active JWT access tokens via token_version increment and marks supervisor offline."""
+    current_user.token_version = (getattr(current_user, "token_version", 1) or 1) + 1
     if current_user.role == UserRole.SUPERVISOR and current_user.supervisor_profile:
         sup = current_user.supervisor_profile
         sup.last_seen_at = None
-        db.commit()
+    db.commit()
     return {"message": "Logged out successfully"}
 
 
@@ -644,8 +645,7 @@ async def reset_password(
         raise HTTPException(status_code=400, detail="Please fill in both password fields.")
     if p1 != p2:
         raise HTTPException(status_code=400, detail="New password and confirm password do not match.")
-    if len(p1) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+    validate_password_strength(p1)
 
     payload_tok = verify_password_reset_token(t, return_payload=True)
     if not payload_tok or not payload_tok.get("sub"):
@@ -660,6 +660,7 @@ async def reset_password(
         raise HTTPException(status_code=400, detail="This password reset link has already been used. Please request a new link.")
 
     user.hashed_password = get_password_hash(p1)
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
     db.commit()
 
     return {

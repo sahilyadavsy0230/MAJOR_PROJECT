@@ -190,26 +190,31 @@ def serve_upload_documents(subpath: str, current_user: User = Depends(get_curren
     filename = os.path.basename(clean_subpath)
 
     # Enforce document ownership/RBAC before serving private KYC files
+    expected_rel = f"uploads/documents/{clean_subpath}"
     db = SessionLocal()
     try:
         doc = db.query(Document).filter(
-            Document.file_path.ilike(f"%{filename}")
+            (Document.file_path == expected_rel) | (Document.file_path == f"/{expected_rel}")
         ).first()
+        if not doc and filename:
+            doc = db.query(Document).filter(Document.file_path.endswith(f"/{filename}")).first()
         if current_user.role == UserRole.CANDIDATE:
             if not doc or doc.uploaded_by_user_id != current_user.id:
                 raise HTTPException(status_code=403, detail="Access denied to private document")
-        elif current_user.role not in (UserRole.ADMIN, UserRole.SUPERVISOR):
-            raise HTTPException(status_code=403, detail="Access denied")
+        elif current_user.role != UserRole.ADMIN:
+            raise HTTPException(status_code=403, detail="Only HR Admin or document owner can access private KYC documents")
 
-        # 1. Check local disk
-        local_p = uploads_dir / "documents" / clean_subpath
-        if local_p.exists() and local_p.is_file():
+        # 1. Check local disk (with symlink containment check)
+        base_docs = (uploads_dir / "documents").resolve()
+        local_p = (uploads_dir / "documents" / clean_subpath).resolve()
+        if local_p.is_relative_to(base_docs) and local_p.exists() and local_p.is_file():
             ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "pdf"
             media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
             return FileResponse(str(local_p), media_type=media_type)
 
-        tmp_p = Path("/tmp/uploads/documents") / clean_subpath
-        if tmp_p.exists() and tmp_p.is_file():
+        tmp_base = Path("/tmp/uploads/documents").resolve()
+        tmp_p = (Path("/tmp/uploads/documents") / clean_subpath).resolve()
+        if tmp_p.is_relative_to(tmp_base) and tmp_p.exists() and tmp_p.is_file():
             ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "pdf"
             media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
             return FileResponse(str(tmp_p), media_type=media_type)
@@ -271,6 +276,7 @@ def init_db_tables():
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS profile_photo_blob BYTEA;"))
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS can_edit_documents BOOLEAN DEFAULT FALSE;"))
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS doc_correction_reason TEXT;"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 1;"))
                 conn.commit()
         except Exception as e:
             logger.info(f"Schema auto-migration info: {e}")

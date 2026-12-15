@@ -298,6 +298,8 @@ def mark_single_attendance(
         att_date = datetime.strptime(target_date, "%Y-%m-%d").date()
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD")
+    if att_date > date.today():
+        raise HTTPException(status_code=400, detail="Cannot mark attendance for a future date")
 
     valid_statuses = {"PRESENT", "ABSENT", "HALF_DAY", "LEAVE"}
     status_upper = status_str.upper()
@@ -314,7 +316,7 @@ def mark_single_attendance(
         sup_companies = [c.strip() for c in (sup.assigned_company or "").split(",") if c.strip()]
         is_assigned = (
             (dep.supervisor_id == sup.id) or
-            (not sup.assigned_company or sup.assigned_company.upper() == "ALL" or sup.assigned_company == "All Companies") or
+            (sup.assigned_company and (sup.assigned_company.upper() == "ALL" or sup.assigned_company == "All Companies")) or
             (dep.company in sup_companies) or
             (sup.assigned_location and dep.area == sup.assigned_location)
         )
@@ -408,8 +410,13 @@ def mark_all_attendance(
         att_date = datetime.strptime(target_date, "%Y-%m-%d").date()
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD")
+    if att_date > date.today():
+        raise HTTPException(status_code=400, detail="Cannot mark attendance for a future date")
 
+    valid_statuses = {"PRESENT", "ABSENT", "HALF_DAY", "LEAVE"}
     status_upper = status_str.upper()
+    if status_upper not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of {valid_statuses}")
     deployments = _get_supervisor_deployments(sup, db, only_active=True)
     if company and company not in ("All", "All Companies"):
         deployments = [d for d in deployments if d.company == company]

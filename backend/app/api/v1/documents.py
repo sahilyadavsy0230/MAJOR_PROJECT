@@ -44,12 +44,12 @@ async def upload_document(
     if len(content) > max_bytes:
         raise HTTPException(status_code=400, detail=f"File too large (max {settings.MAX_FILE_SIZE_MB}MB)")
 
-    # Validate magic-byte file signature (prevents spoofed Content-Type HTML/SVG/EXE uploads)
-    is_pdf = content.startswith(b"%PDF-")
+    # Validate magic-byte file signature + basic PDF trailer (prevents spoofed/malformed uploads)
+    is_pdf = content.startswith(b"%PDF-") and b"%%EOF" in content[-1024:]
     is_jpeg = content.startswith(b"\xff\xd8\xff")
     is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
     if not (is_pdf or is_jpeg or is_png):
-        raise HTTPException(status_code=400, detail="Invalid file signature. Only genuine PDF, JPEG, or PNG files are allowed.")
+        raise HTTPException(status_code=400, detail="Invalid file signature or malformed document. Only valid PDF, JPEG, or PNG files are allowed.")
 
     docs_dir = os.path.join(settings.UPLOAD_DIR, "documents", str(app_id))
     try:
@@ -90,7 +90,7 @@ async def upload_document(
 @router.get("/view/{doc_id}")
 def view_document(doc_id: int, db: Session = Depends(get_db),
                   current_user: User = Depends(get_current_active_user)):
-    """Secure document view — Admin/Supervisor can access any; candidate only their own."""
+    """Secure document view — Admin can access any; candidate only their own."""
     doc = db.query(Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -101,6 +101,8 @@ def view_document(doc_id: int, db: Session = Depends(get_db),
             owner_id = doc.application.candidate.user_id
         if owner_id != current_user.id:
             raise HTTPException(status_code=403, detail="Access denied")
+    elif current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only HR Admin or document owner can access private KYC documents")
 
     # Determine extension and media type
     ext = (doc.file_extension or (doc.file_path.rsplit(".", 1)[-1] if "." in doc.file_path else "pdf")).lower()

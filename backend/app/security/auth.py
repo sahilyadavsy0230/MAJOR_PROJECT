@@ -18,6 +18,16 @@ def verify_password(plain_password, hashed_password):
 def get_password_hash(password):
     return pwd_context.hash(password)
 
+def validate_password_strength(password: str) -> None:
+    """Enforce strong password policy and prevent silent bcrypt 72-byte truncation."""
+    p = (password or "").strip()
+    if len(p) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters long.")
+    if len(p.encode("utf-8")) > 72:
+        raise HTTPException(status_code=400, detail="Password must not exceed 72 bytes.")
+    if not any(ch.isalpha() for ch in p) or not any(ch.isdigit() for ch in p):
+        raise HTTPException(status_code=400, detail="Password must contain at least one letter and one number.")
+
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
     if expires_delta:
@@ -73,6 +83,8 @@ def get_current_user(
         raise credentials_exception
     user = db.query(User).filter(User.email == email).first()
     if user is None:
+        raise credentials_exception
+    if "tv" in payload and payload.get("tv") != getattr(user, "token_version", 1):
         raise credentials_exception
     return user
 
