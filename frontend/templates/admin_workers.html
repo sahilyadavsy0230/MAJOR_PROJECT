@@ -361,14 +361,12 @@ function switchAttModalTab(tab) {
 
 function downloadWorkerAttPdf() {
   if (!currentAttendanceWorkerId) return;
-  const token = localStorage.getItem('token') || '';
-  window.open(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/pdf?token=${token}`, '_blank');
+  openProtectedFile(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/pdf`, `Worker_Attendance_${currentAttendanceWorkerId}.pdf`);
 }
 
 function downloadWorkerAttCsv() {
   if (!currentAttendanceWorkerId) return;
-  const token = localStorage.getItem('token') || '';
-  window.open(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/csv?token=${token}`, '_blank');
+  openProtectedFile(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/csv`, `Worker_Attendance_${currentAttendanceWorkerId}.csv`);
 }
 
 async function openWorkerAttendance(workerId) {
@@ -458,8 +456,7 @@ document.getElementById('workerTerminateForm').addEventListener('submit', async 
 });
 
 function downloadWorkerTerminationPdf(workerId) {
-  const token = localStorage.getItem('token');
-  window.open(`/api/v1/admin/workers/${workerId}/termination-letter/pdf?token=${token||''}`, '_blank');
+  openProtectedFile(`/api/v1/admin/workers/${workerId}/termination-letter/pdf`, `Worker_Termination_${workerId}.pdf`);
 }
 
 function downloadWorkersExcel() {

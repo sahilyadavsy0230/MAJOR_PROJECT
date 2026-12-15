@@ -1,7 +1,8 @@
 import os
 import shutil
 import uuid
-from datetime import timedelta, datetime
+import secrets
+from datetime import timedelta, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Form, UploadFile, File, Request, Body
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -18,7 +19,9 @@ from backend.app.security.auth import (
     create_password_reset_token, verify_password_reset_token,
     get_current_active_user, validate_password_strength
 )
-from backend.app.services.email_service import send_password_reset_email
+from backend.app.services.email_service import send_password_reset_email, send_email_with_attachment
+from backend.app.services.audit_service import record_admin_audit
+from backend.app.services.malware_scan import scan_file_for_malware
 from backend.app.config import settings
 
 router = APIRouter()
@@ -52,6 +55,7 @@ def _save_upload(upload: UploadFile, subfolder: str, max_mb: int = 10, allowed_t
     is_webp = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
     if not (is_pdf or is_jpeg or is_png or is_webp):
         raise HTTPException(status_code=400, detail=f"Invalid file signature for {upload.filename}. Only genuine PDF, JPEG, PNG, or WebP files are allowed.")
+    scan_file_for_malware(content, upload.filename or "")
     ext = upload.filename.rsplit(".", 1)[-1].lower() if "." in upload.filename else "bin"
     filename = f"{uuid.uuid4().hex}.{ext}"
     # Try to persist on disk (best-effort — will fail on Vercel read-only root, that's OK)
@@ -285,6 +289,72 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Your supervisor registration is pending approval by Prashant Group admin."
             )
+
+    if user.role == UserRole.ADMIN:
+        otp = f"{secrets.randbelow(1000000):06d}"
+        user.admin_otp_hash = get_password_hash(otp)
+        user.admin_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        db.commit()
+        html_otp = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden;">
+          <div style="background: #2563EB; padding: 20px 24px;">
+            <h2 style="color: #fff; margin: 0; font-size: 18px;">Admin Login Verification OTP — Prashant Group</h2>
+          </div>
+          <div style="padding: 24px; background: #fff;">
+            <p style="color: #1E293B; font-size: 14px;">Use the one-time password below to complete your Admin Portal sign-in. This OTP expires in <strong>5 minutes</strong>.</p>
+            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 16px; text-align: center; margin: 18px 0;">
+              <span style="font-size: 28px; font-weight: 800; letter-spacing: 8px; color: #1D4ED8; font-family: monospace;">{otp}</span>
+            </div>
+            <p style="color: #64748B; font-size: 12px;">If you did not attempt to sign in, rotate your password immediately.</p>
+          </div>
+        </div>
+        """
+        try:
+            send_email_with_attachment(user.email, "Admin Login OTP | Prashant Group", html_otp)
+        except Exception:
+            pass
+        return {
+            "mfa_required": True,
+            "email": user.email,
+            "role": user.role,
+            "message": "A 6-digit verification OTP has been sent to your admin email address."
+        }
+
+    expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    tv = getattr(user, "token_version", 1) or 1
+    token = create_access_token(data={"sub": user.email, "role": user.role, "tv": tv}, expires_delta=expires)
+    return {"access_token": token, "token_type": "bearer", "role": user.role}
+
+
+@router.post("/verify-admin-otp")
+async def verify_admin_otp(
+    request: Request,
+    email: str = Form(...),
+    otp: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(User.email == email.strip()).first()
+    if not user or user.role != UserRole.ADMIN or not user.is_active:
+        raise HTTPException(status_code=401, detail="Invalid admin account or OTP")
+    if not user.admin_otp_hash or not user.admin_otp_expires_at:
+        raise HTTPException(status_code=400, detail="No active OTP found. Please sign in again.")
+    exp = user.admin_otp_expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > exp:
+        user.admin_otp_hash = None
+        user.admin_otp_expires_at = None
+        db.commit()
+        raise HTTPException(status_code=401, detail="OTP has expired. Please sign in again.")
+    if not verify_password(otp.strip(), user.admin_otp_hash):
+        raise HTTPException(status_code=401, detail="Invalid OTP code")
+
+    user.admin_otp_hash = None
+    user.admin_otp_expires_at = None
+    db.commit()
+
+    client_ip = request.client.host if request.client else None
+    record_admin_audit(db, user, "ADMIN_MFA_LOGIN", target_type="User", target_id=user.id, details="Admin Email-OTP MFA verified", ip_address=client_ip)
 
     expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     tv = getattr(user, "token_version", 1) or 1

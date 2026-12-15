@@ -95,9 +95,27 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
-# In-memory sliding window rate-limiter
+# In-memory sliding window fallback + optional Redis distributed rate-limiter
 _rate_limits = defaultdict(list)
+_redis_client = None
+if getattr(settings, "REDIS_URL", "").strip():
+    try:
+        import redis
+        _redis_client = redis.from_url(settings.REDIS_URL.strip(), decode_responses=True, socket_connect_timeout=1)
+    except Exception:
+        _redis_client = None
+
+
 def check_rate_limit(client_ip: str, limit: int = 20, window_seconds: int = 60) -> bool:
+    if _redis_client is not None:
+        try:
+            key = f"pg_rl:{client_ip}"
+            count = _redis_client.incr(key)
+            if count == 1:
+                _redis_client.expire(key, window_seconds)
+            return count <= limit
+        except Exception:
+            pass
     now = time.time()
     valid_window = now - window_seconds
     _rate_limits[client_ip] = [t for t in _rate_limits[client_ip] if t > valid_window]
@@ -277,6 +295,8 @@ def init_db_tables():
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS can_edit_documents BOOLEAN DEFAULT FALSE;"))
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS doc_correction_reason TEXT;"))
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 1;"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_otp_hash VARCHAR;"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_otp_expires_at TIMESTAMPTZ;"))
                 conn.commit()
         except Exception as e:
             logger.info(f"Schema auto-migration info: {e}")
@@ -284,18 +304,18 @@ def init_db_tables():
         db = SessionLocal()
         from backend.app.models.user import User, UserRole
         from backend.app.security.auth import get_password_hash
-        admin_email = "admin@prashantgroupindia.in"
-        admin = db.query(User).filter(User.email == admin_email).first()
-        if not admin:
+        bootstrap_pw = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD", "").strip()
+        if bootstrap_pw and not db.query(User).filter(User.role == UserRole.ADMIN).first():
+            admin_email = os.environ.get("ADMIN_BOOTSTRAP_EMAIL", "sahilyadavsy0230@gmail.com").strip()
             admin = User(
                 email=admin_email,
-                hashed_password=get_password_hash("admin123"),
+                hashed_password=get_password_hash(bootstrap_pw),
                 role=UserRole.ADMIN,
                 is_active=True
             )
             db.add(admin)
             db.commit()
-            logger.info("Default admin user initialized successfully.")
+            logger.info("Bootstrap admin user initialized from environment.")
         db.close()
     except Exception as e:
         logger.warning(f"Database initialization warning: {e}")

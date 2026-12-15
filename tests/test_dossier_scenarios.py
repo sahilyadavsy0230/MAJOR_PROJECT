@@ -66,7 +66,8 @@ def test_tc03_gps_attendance_bounds_validation(client, db_session):
         db_session.add(sup_prof)
         db_session.commit()
 
-    sup_token = create_access_token({"sub": sup_user.email, "role": sup_user.role.value})
+    sup_tv = getattr(sup_user, "token_version", 1) or 1
+    sup_token = create_access_token({"sub": sup_user.email, "role": sup_user.role.value, "tv": sup_tv})
     sup_headers = {"Authorization": f"Bearer {sup_token}"}
 
     # Attempt 1: Null GPS -> must reject

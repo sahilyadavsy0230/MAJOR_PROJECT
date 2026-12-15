@@ -9,6 +9,7 @@ from backend.app.models.application import JobApplication, ApplicationStatus
 from backend.app.models.document import Document, DocumentStatus
 from backend.app.security.auth import get_current_active_user
 from backend.app.config import settings
+from backend.app.services.malware_scan import scan_file_for_malware
 
 router = APIRouter()
 
@@ -50,6 +51,7 @@ async def upload_document(
     is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
     if not (is_pdf or is_jpeg or is_png):
         raise HTTPException(status_code=400, detail="Invalid file signature or malformed document. Only valid PDF, JPEG, or PNG files are allowed.")
+    scan_file_for_malware(content, file.filename or "")
 
     docs_dir = os.path.join(settings.UPLOAD_DIR, "documents", str(app_id))
     try:

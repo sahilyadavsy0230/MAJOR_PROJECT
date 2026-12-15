@@ -422,8 +422,7 @@ function renderDocuments(docs) {
 }
 
 function viewCandidateDoc(docId) {
-  const token = localStorage.getItem('token');
-  window.open(`/api/v1/documents/view/${docId}?token=${token || ''}`, '_blank');
+  openProtectedFile(`/api/v1/documents/view/${docId}`);
 }
 
 function renderActions(status) {

@@ -28,17 +28,12 @@ def db_session():
 
 @pytest.fixture(scope="session")
 def admin_token(db_session):
-    admin = db_session.query(User).filter(User.email == "admin@prashantgroupindia.in").first()
+    admin = db_session.query(User).filter(User.email == "sahilyadavsy0230@gmail.com").first()
     if not admin:
-        admin = User(
-            email="admin@prashantgroupindia.in",
-            hashed_password=get_password_hash("admin123"),
-            role=UserRole.ADMIN,
-            is_active=True
-        )
-        db_session.add(admin)
-        db_session.commit()
-    return create_access_token({"sub": admin.email, "role": admin.role.value})
+        admin = db_session.query(User).filter(User.role == UserRole.ADMIN).first()
+    assert admin is not None, "Admin user must exist in PostgreSQL"
+    tv = getattr(admin, "token_version", 1) or 1
+    return create_access_token({"sub": admin.email, "role": admin.role.value, "tv": tv})
 
 @pytest.fixture(scope="session")
 def admin_headers(admin_token):

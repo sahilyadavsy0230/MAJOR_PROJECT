@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Sentry Error Monitoring (production only)
     SENTRY_DSN: str = ""        # Set in .env.production → your Sentry DSN
 
+    # Redis Rate Limiting & GPS Geofence (production hardening)
+    REDIS_URL: str = ""
+    MAX_ATTENDANCE_RADIUS_METERS: float = 1000.0
+
     # Company Details (used in emails & PDF letterhead)
     COMPANY_NAME: str = "Prashant Group"
     COMPANY_TAGLINE: str = "Industrial Manpower Solutions"

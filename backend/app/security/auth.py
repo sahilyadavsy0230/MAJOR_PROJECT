@@ -63,7 +63,6 @@ def verify_password_reset_token(token: str, return_payload: bool = False):
 def get_current_user(
     request: Request,
     header_token: Optional[str] = Depends(oauth2_scheme),
-    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     credentials_exception = HTTPException(
@@ -71,7 +70,7 @@ def get_current_user(
         detail="Not authenticated",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    actual_token = header_token or token or request.cookies.get("token")
+    actual_token = header_token or request.cookies.get("token")
     if not actual_token:
         raise credentials_exception
     try:
@@ -84,7 +83,7 @@ def get_current_user(
     user = db.query(User).filter(User.email == email).first()
     if user is None:
         raise credentials_exception
-    if "tv" in payload and payload.get("tv") != getattr(user, "token_version", 1):
+    if payload.get("tv") is None or payload.get("tv") != getattr(user, "token_version", 1):
         raise credentials_exception
     return user
 

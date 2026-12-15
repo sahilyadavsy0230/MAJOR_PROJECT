@@ -12,6 +12,7 @@ from backend.app.models.worker import WorkerProfile
 from backend.app.security.auth import get_current_active_user
 from backend.app.services.email_service import send_selection_email
 from backend.app.services.pdf_service import generate_offer_letter
+from backend.app.services.audit_service import record_admin_audit
 
 router = APIRouter()
 
@@ -110,6 +111,7 @@ def deploy_candidate(
     candidate_user.role = UserRole.WORKER
     candidate_user.is_active = True
     db.commit()
+    record_admin_audit(db, admin, "DEPLOY_WORKER", target_type="Deployment", target_id=deployment.id, details=f"Worker {worker_id_str} deployed to {company} ({job_role})")
 
     # Generate Formal PDF Offer Letter on Company Letterhead
     cp = app.candidate

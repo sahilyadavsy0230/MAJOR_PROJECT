@@ -1,8 +1,10 @@
 """Supervisor registration, dashboard, and workforce attendance management routes with GPS verification."""
 import os
+import math
 import shutil
 import uuid
 from datetime import datetime, date, time
+from backend.app.config import settings
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Form, Query, status
 from sqlalchemy.orm import Session
@@ -95,6 +97,36 @@ def validate_gps_coordinates(lat_val: Optional[str], lng_val: Optional[str]) -> 
             detail="Invalid GPS coordinate bounds. Latitude must be between -90 and 90, Longitude between -180 and 180."
         )
     return lat_str, lng_str
+
+
+def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate great-circle distance in meters between two WGS84 coordinates."""
+    r = 6371000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+
+def enforce_site_geofence(sup: Optional[SupervisorProfile], lat_str: str, lng_str: str) -> None:
+    """Enforce workplace geofence radius when site coordinates are configured for the supervisor."""
+    if not sup or sup.latitude is None or sup.longitude is None:
+        return
+    try:
+        site_lat = float(sup.latitude)
+        site_lng = float(sup.longitude)
+        sub_lat = float(lat_str)
+        sub_lng = float(lng_str)
+    except (TypeError, ValueError):
+        return
+    dist = haversine_distance_meters(site_lat, site_lng, sub_lat, sub_lng)
+    max_r = float(getattr(settings, "MAX_ATTENDANCE_RADIUS_METERS", 1000.0))
+    if dist > max_r:
+        raise HTTPException(
+            status_code=400,
+            detail=f"GPS geofence check failed: your location is {int(dist)}m away from your assigned site (max allowed: {int(max_r)}m)."
+        )
 
 
 def _get_supervisor_deployments(sup: Optional[SupervisorProfile], db: Session, only_active: bool = True):
@@ -291,8 +323,9 @@ def mark_single_attendance(
 ):
     sup = _get_supervisor_profile(current_user, db)
 
-    # Mandatory GPS Enforcement for Supervisor (OWASP A04)
+    # Mandatory GPS Enforcement + Site Geofence Check for Supervisor (OWASP A04)
     lat_val, lng_val = validate_gps_coordinates(latitude, longitude)
+    enforce_site_geofence(sup, lat_val, lng_val)
 
     try:
         att_date = datetime.strptime(target_date, "%Y-%m-%d").date()
@@ -403,8 +436,9 @@ def mark_all_attendance(
 ):
     sup = _get_supervisor_profile(current_user, db)
 
-    # Mandatory GPS Enforcement for Supervisor Batch Mark (OWASP A04)
+    # Mandatory GPS Enforcement + Site Geofence Check for Supervisor Batch Mark (OWASP A04)
     lat_val, lng_val = validate_gps_coordinates(latitude, longitude)
+    enforce_site_geofence(sup, lat_val, lng_val)
 
     try:
         att_date = datetime.strptime(target_date, "%Y-%m-%d").date()

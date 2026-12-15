@@ -288,8 +288,7 @@
   }
 
   function viewMyDoc(docId) {
-    const token = localStorage.getItem('token');
-    window.open(`/api/v1/documents/view/${docId}?token=${token || ''}`, '_blank');
+    openProtectedFile(`/api/v1/documents/view/${docId}`);
   }
 
   async function loadDashboard() {

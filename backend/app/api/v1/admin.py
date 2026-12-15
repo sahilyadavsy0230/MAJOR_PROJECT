@@ -23,6 +23,7 @@ from backend.app.models.candidate import CandidateProfile
 from backend.app.models.job import Job
 from backend.app.models.application import JobApplication, ApplicationStatus
 from backend.app.models.document import Document, DocumentStatus
+from backend.app.services.audit_service import record_admin_audit
 from backend.app.models.interview import Interview, InterviewStatus
 from backend.app.models.supervisor import SupervisorProfile
 from backend.app.models.worker import WorkerProfile, Attendance, Payroll, Complaint
@@ -358,6 +359,7 @@ def verify_document(doc_id: int, action: str = Form(...),
         raise HTTPException(status_code=400, detail="action must be VERIFIED or REJECTED")
     doc.status = DocumentStatus[action]
     db.commit()
+    record_admin_audit(db, admin, f"DOCUMENT_{action}", target_type="Document", target_id=doc.id, details=f"Document '{doc.document_type}' marked {action}")
     return {"message": f"Document {action.lower()}"}
 
 
@@ -397,6 +399,7 @@ def update_application_status(
     prev_status = app.status
     app.status = ns
     db.commit()
+    record_admin_audit(db, admin, "APPLICATION_STATUS_UPDATE", target_type="JobApplication", target_id=app.id, details=f"{prev_status} -> {ns}")
 
     # Send congratulation Email + SMS asking for Aadhaar & PAN upload if SELECTED
     if ns == ApplicationStatus.SELECTED and prev_status != ApplicationStatus.SELECTED:
@@ -462,11 +465,12 @@ def request_document_correction(
     cp.can_edit_documents = True
     cp.doc_correction_reason = clean_reason
     db.commit()
+    record_admin_audit(db, admin, "REQUEST_DOCUMENT_EDIT", target_type="JobApplication", target_id=app.id, details=f"Reason: {clean_reason}")
 
     cand_email = (cp.user.email or "").strip() if cp.user else ""
     if cand_email:
         try:
-            from backend.app.services.email_service import send_html_email
+            from backend.app.services.email_service import send_email_with_attachment
             html = f"""
             <div style="font-family: 'Manrope', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden;">
               <div style="background: #2563EB; padding: 24px 32px;">
@@ -487,7 +491,7 @@ def request_document_correction(
               </div>
             </div>
             """
-            send_html_email(cand_email, f"Action Required: Please Re-upload Correct KYC Documents | Prashant Group", html)
+            send_email_with_attachment(cand_email, f"Action Required: Please Re-upload Correct KYC Documents | Prashant Group", html)
         except Exception as e:
             logger.error(f"Failed to send doc edit email: {e}")
 
@@ -1952,7 +1956,32 @@ def delete_inquiry(
         raise HTTPException(status_code=404, detail="Inquiry not found")
     db.delete(inq)
     db.commit()
+    record_admin_audit(db, admin, "DELETE_INQUIRY", target_type="ContactInquiry", target_id=inquiry_id, details="Inquiry deleted")
     return {"success": True, "message": "Inquiry deleted successfully"}
+
+
+@router.get("/audit-logs")
+def get_admin_audit_logs(
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """View append-only immutable admin audit trail."""
+    from backend.app.models.audit_log import AdminAuditLog
+    logs = db.query(AdminAuditLog).order_by(AdminAuditLog.id.desc()).limit(limit).all()
+    return [
+        {
+            "id": log.id,
+            "admin_email": log.admin_email,
+            "action": log.action,
+            "target_type": log.target_type,
+            "target_id": log.target_id,
+            "details": log.details,
+            "ip_address": log.ip_address,
+            "created_at": log.created_at.isoformat() if log.created_at else None,
+        }
+        for log in logs
+    ]
 
 
 

@@ -516,8 +516,7 @@ async function rejectSup(supId) {
 }
 
 async function downloadSupervisorTerminationPdf(supId) {
-  const token = localStorage.getItem('token');
-  window.open(`/api/v1/admin/supervisors/${supId}/termination-letter/pdf?token=${token || ''}`, '_blank');
+  openProtectedFile(`/api/v1/admin/supervisors/${supId}/termination-letter/pdf`, `Supervisor_Termination_${supId}.pdf`);
 }
 
 loadSupervisors();

@@ -55,7 +55,7 @@ def test_bfla_candidate_blocked_from_admin_and_supervisor_endpoints(client, db_s
         assert res.status_code in (401, 403)
         return
 
-    cand_token = create_access_token({"sub": cand.email, "role": "CANDIDATE"})
+    cand_token = create_access_token({"sub": cand.email, "role": "CANDIDATE", "tv": getattr(cand, "token_version", 1) or 1})
     headers = {"Authorization": f"Bearer {cand_token}"}
     assert client.get("/api/v1/admin/dashboard/stats", headers=headers).status_code == 403
     assert client.get("/api/v1/admin/workers/export", headers=headers).status_code == 403

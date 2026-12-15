@@ -177,6 +177,36 @@
       }
     }
 
+    async function openProtectedFile(url, downloadFilename = null) {
+      const token = getToken();
+      if (!token) return;
+      try {
+        const res = await fetch(url, {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: 'Failed to open file' }));
+          alert('Error: ' + (err.detail || 'Access denied or file not found'));
+          return;
+        }
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        if (downloadFilename) {
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = downloadFilename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } else {
+          window.open(blobUrl, '_blank');
+        }
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      } catch (e) {
+        alert('Error opening file: ' + e.message);
+      }
+    }
+
     // Mark active sidebar link
     document.querySelectorAll('.sidebar-link').forEach(link => {
       if (link.href && link.href === window.location.href) {
