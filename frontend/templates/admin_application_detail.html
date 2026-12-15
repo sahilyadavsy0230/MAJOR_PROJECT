@@ -388,22 +388,37 @@ function renderDocuments(docs) {
     el.innerHTML = '<p style="color:var(--ink-60);font-size:14px;">No documents uploaded yet.</p>'; 
     return; 
   }
-  el.innerHTML = docs.map(d => `
-    <div class="doc-row" style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border:1px solid var(--ink-05);border-radius:var(--radius-sm);margin-bottom:8px;background:var(--ink-02);">
+  el.innerHTML = docs.map(d => {
+    const st = (d.status || 'PENDING').toUpperCase();
+    const badge = st === 'VERIFIED'
+      ? '<span class="badge bg-success ms-2">Verified</span>'
+      : (st === 'REJECTED'
+        ? '<span class="badge bg-danger ms-2">Rejected</span>'
+        : '<span class="badge bg-warning text-dark ms-2">Pending Verification</span>');
+    return `
+    <div class="doc-row" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;border:1px solid var(--ink-05);border-radius:var(--radius-sm);margin-bottom:8px;background:var(--ink-02);">
       <div class="doc-info" style="display:flex;align-items:center;gap:12px;">
         <div class="doc-icon" style="font-size:1.5rem;color:var(--coral);"><i class="bi bi-file-earmark-text"></i></div>
         <div>
-          <div style="font-weight:700;font-size:14px;color:var(--ink);">${d.type}</div>
+          <div style="font-weight:700;font-size:14px;color:var(--ink);">${d.type} ${badge}</div>
           <div style="font-size:12px;color:var(--ink-60);">${d.uploaded_at ? 'Uploaded: ' + d.uploaded_at.split('T')[0] : 'KYC / Profile Document'}</div>
         </div>
       </div>
-      <div class="doc-actions">
-        <button onclick="viewCandidateDoc(${d.id})" class="btn-secondary" style="padding:6px 14px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
-          <i class="bi bi-eye-fill text-coral"></i> View Document
+      <div class="doc-actions d-flex align-items-center gap-2 flex-wrap">
+        <button onclick="viewCandidateDoc(${d.id})" class="btn-secondary" style="padding:6px 12px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
+          <i class="bi bi-eye-fill text-coral"></i> View
         </button>
+        ${st !== 'VERIFIED' ? `
+        <button onclick="verifyDoc(${d.id}, 'VERIFIED')" class="btn-primary" style="padding:6px 12px;font-size:12px;background:#16a34a;box-shadow:none;display:inline-flex;align-items:center;gap:5px;">
+          <i class="bi bi-check-circle-fill"></i> Verify
+        </button>` : ''}
+        ${st !== 'REJECTED' ? `
+        <button onclick="verifyDoc(${d.id}, 'REJECTED')" class="btn-secondary" style="padding:6px 12px;font-size:12px;color:#dc2626;border-color:#dc2626;display:inline-flex;align-items:center;gap:5px;">
+          <i class="bi bi-x-circle-fill"></i> Reject
+        </button>` : ''}
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function viewCandidateDoc(docId) {
