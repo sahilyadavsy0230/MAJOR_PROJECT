@@ -325,6 +325,8 @@ def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_curre
             "preferred_shift": cp.preferred_shift,
             "source": cp.source,
             "profile_photo": normalize_web_path(cp.profile_photo),
+            "can_edit_documents": bool(getattr(cp, "can_edit_documents", False)),
+            "doc_correction_reason": getattr(cp, "doc_correction_reason", None),
         }
         # Retrieve candidate documents (Aadhaar, PAN, marksheets, etc.)
         docs = db.query(Document).filter(
@@ -453,6 +455,16 @@ async def update_candidate_profile(
 
     for doc_label, upload_file in doc_updates:
         if upload_file and upload_file.filename:
+            from backend.app.models.application import JobApplication, ApplicationStatus
+            has_selected = db.query(JobApplication).filter(
+                JobApplication.candidate_id == cp.id,
+                JobApplication.status == ApplicationStatus.SELECTED,
+            ).first() is not None
+            if not has_selected and not bool(getattr(cp, "can_edit_documents", False)):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Document upload/editing is only enabled after interview selection or when admin grants permission."
+                )
             p, file_bytes, ext = _save_upload(
                 upload_file,
                 f"documents/user_{current_user.id}",

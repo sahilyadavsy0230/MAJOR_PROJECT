@@ -80,7 +80,7 @@ h4,
 h5,
 h6 {
   font-family: var(--font-serif) !important;
-  color: var(--ink) !important;
+  color: var(--ink);
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
@@ -1363,11 +1363,19 @@ body {
 }
 
 main,
-.main-content,
+.main-content > *:not(.modal),
 footer.pg-footer,
 .section {
   position: relative;
   z-index: 1;
+}
+
+.modal {
+  z-index: 1055 !important;
+}
+
+.modal-backdrop {
+  z-index: 1050 !important;
 }
 
 header.pg-navbar {
@@ -1378,13 +1386,23 @@ header.pg-navbar {
   z-index: 100;
 }
 
-.bento-card,
+.bento-card:not(.dark):not(.peach),
 .content-card,
 .stat-card,
 .job-card,
 .candidate-card {
   background-color: rgba(255, 255, 255, 0.94) !important;
   border-color: #E5E7EB;
+}
+
+.bento-card.dark h1,
+.bento-card.dark h2,
+.bento-card.dark h3,
+.bento-card.dark h4,
+.cta-section h2,
+#supName,
+#workerName {
+  color: #FFFFFF !important;
 }
 
 /* ── Consistent Blue + White Focus, Toggle, Checkbox & Progress States ── */

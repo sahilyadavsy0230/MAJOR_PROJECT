@@ -386,6 +386,14 @@ def update_application_status(
             raise HTTPException(status_code=400, detail="No vacancies remaining for this job")
         job.vacancies -= 1
 
+    # Restore vacancy and clear doc edit permission if a SELECTED application is REJECTED
+    if ns == ApplicationStatus.REJECTED and app.status == ApplicationStatus.SELECTED:
+        if app.job:
+            app.job.vacancies += 1
+        if app.candidate:
+            app.candidate.can_edit_documents = False
+            app.candidate.doc_correction_reason = None
+
     prev_status = app.status
     app.status = ns
     db.commit()
@@ -410,19 +418,87 @@ def update_application_status(
             )
             dispatch_sms(cp.phone, sms_text)
 
-    # Send rejection email with reason if status changed to REJECTED
+    # Send rejection email + SMS with reason if status changed to REJECTED
     if ns == ApplicationStatus.REJECTED and prev_status != ApplicationStatus.REJECTED:
         cp = app.candidate
         reason = rejection_reason.strip() if rejection_reason else "Your application did not meet the current requirements. We encourage you to apply again in the future."
-        _send_rejection_email(
-            candidate_name=cp.full_name,
-            candidate_email=cp.user.email.strip(),
-            job_role=app.job.role,
-            company=app.job.company,
-            reason=reason,
-        )
+        if cp and cp.user and cp.user.email:
+            _send_rejection_email(
+                candidate_name=cp.full_name,
+                candidate_email=cp.user.email.strip(),
+                job_role=app.job.role,
+                company=app.job.company,
+                reason=reason,
+            )
+        if cp and cp.phone:
+            from backend.app.services.sms_service import dispatch_sms
+            dispatch_sms(
+                cp.phone,
+                f"[PRASHANT GROUP] Dear {cp.full_name}, your application for {app.job.role} at {app.job.company} was not selected. Reason: {reason}. You may apply for other roles on our portal."
+            )
 
     return {"message": f"Application updated to {new_status}"}
+
+
+@router.post("/applications/{app_id}/request-doc-edit")
+def request_document_correction(
+    app_id: int,
+    reason: str = Form(...),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """Admin requests candidate to re-upload/correct KYC documents with a manual reason via Email & SMS."""
+    app = db.query(JobApplication).filter(JobApplication.id == app_id).first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    cp = app.candidate
+    if not cp:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+
+    clean_reason = reason.strip()
+    if not clean_reason:
+        raise HTTPException(status_code=400, detail="Please enter a reason for document correction.")
+
+    cp.can_edit_documents = True
+    cp.doc_correction_reason = clean_reason
+    db.commit()
+
+    cand_email = (cp.user.email or "").strip() if cp.user else ""
+    if cand_email:
+        try:
+            from backend.app.services.email_service import send_html_email
+            html = f"""
+            <div style="font-family: 'Manrope', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden;">
+              <div style="background: #2563EB; padding: 24px 32px;">
+                <h2 style="color: #fff; margin: 0; font-size: 20px;">Document Correction Required — Prashant Group</h2>
+              </div>
+              <div style="padding: 28px 32px; background: #fff;">
+                <p style="font-size: 15px; color: #1E293B;">Dear <strong>{cp.full_name}</strong>,</p>
+                <p style="font-size: 14px; color: #475569; line-height: 1.6;">
+                  Our HR Admin reviewed your KYC documents for <strong>{app.job.role}</strong> at <strong>{app.job.company}</strong> and needs you to upload corrected documents.
+                </p>
+                <div style="background: #EFF6FF; border-left: 4px solid #2563EB; padding: 14px 18px; border-radius: 8px; margin: 18px 0;">
+                  <strong style="color: #1D4ED8;">Admin Reason:</strong><br/>
+                  <span style="color: #1E293B;">{clean_reason}</span>
+                </div>
+                <p style="font-size: 14px; color: #475569;">
+                  Document editing permission has been enabled on your Candidate Dashboard. Please log in and upload the correct documents.
+                </p>
+              </div>
+            </div>
+            """
+            send_html_email(cand_email, f"Action Required: Please Re-upload Correct KYC Documents | Prashant Group", html)
+        except Exception as e:
+            logger.error(f"Failed to send doc edit email: {e}")
+
+    if cp.phone:
+        from backend.app.services.sms_service import dispatch_sms
+        dispatch_sms(
+            cp.phone,
+            f"[PRASHANT GROUP] Dear {cp.full_name}, please upload correct KYC documents for {app.job.role} ({app.job.company}). Reason: {clean_reason}. Document edit is now enabled on your dashboard."
+        )
+
+    return {"message": "Document correction request sent via Email & SMS, and candidate document editing enabled."}
 
 
 def _send_selection_kyc_request_email(candidate_name: str, candidate_email: str, job_role: str, company: str):

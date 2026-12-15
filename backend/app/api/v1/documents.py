@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse, Response
 from backend.app.database.session import get_db
 from backend.app.models.user import User, UserRole
-from backend.app.models.application import JobApplication
+from backend.app.models.application import JobApplication, ApplicationStatus
 from backend.app.models.document import Document, DocumentStatus
 from backend.app.security.auth import get_current_active_user
 from backend.app.config import settings
@@ -25,10 +25,15 @@ async def upload_document(
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
-    # Ownership check: candidate can only upload to their own application
+    # Ownership & permission check: candidate can only upload after SELECTED or when admin granted edit permission
     if current_user.role == UserRole.CANDIDATE:
         if app.candidate.user_id != current_user.id:
             raise HTTPException(status_code=403, detail="Not your application")
+        if app.status != ApplicationStatus.SELECTED and not bool(getattr(app.candidate, "can_edit_documents", False)):
+            raise HTTPException(
+                status_code=403,
+                detail="Document upload is only enabled after you are selected from the interview or when admin grants permission."
+            )
 
     allowed = {"application/pdf", "image/jpeg", "image/jpg", "image/png"}
     if file.content_type not in allowed:

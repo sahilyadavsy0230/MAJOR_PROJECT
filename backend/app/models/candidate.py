@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Date, LargeBinary
+from sqlalchemy import Column, Integer, String, ForeignKey, Date, LargeBinary, Boolean
 from sqlalchemy.orm import relationship
 from backend.app.database.session import Base
 
@@ -25,6 +25,8 @@ class CandidateProfile(Base):
     source = Column(String, nullable=True)
     profile_photo = Column(String, nullable=True)
     profile_photo_blob = Column(LargeBinary, nullable=True)
+    can_edit_documents = Column(Boolean, default=False, nullable=False)
+    doc_correction_reason = Column(String, nullable=True)
     
     user = relationship("User", back_populates="candidate_profile")
     applications = relationship("JobApplication", back_populates="candidate")

@@ -35,7 +35,7 @@
     <h5 style="margin:0; font-family:var(--font-serif);font-size:1.15rem;">
       <i class="bi bi-file-earmark-check text-coral me-2"></i>My Documents &amp; KYC
     </h5>
-    <button onclick="openEditModal(true)" class="btn btn-outline-secondary btn-sm" style="border-radius:8px;font-weight:600;padding:6px 12px;font-size:12px;">
+    <button id="updateDocsHeaderBtn" onclick="openEditModal(true)" class="btn btn-outline-secondary btn-sm d-none" style="border-radius:8px;font-weight:600;padding:6px 12px;font-size:12px;">
       <i class="bi bi-cloud-arrow-up me-1"></i> Update Documents
     </button>
   </div>
@@ -338,17 +338,38 @@
     `;
 
       // ── Render Documents Section ──
+      const hasSelectedApp = (appsRes && appsRes.applications ? appsRes.applications : []).some(a => a.status === 'SELECTED');
+      const canUploadDocs = hasSelectedApp || !!p.can_edit_documents;
+      window.canCandidateEditDocs = canUploadDocs;
+
+      const updateDocsBtn = document.getElementById('updateDocsHeaderBtn');
+      if (updateDocsBtn) {
+        updateDocsBtn.classList.toggle('d-none', !canUploadDocs);
+      }
+
+      const correctionBanner = (p.can_edit_documents && p.doc_correction_reason) ? `
+        <div class="alert alert-info mb-3" style="font-size:13px;border-left:4px solid #2563EB;background:#EFF6FF;color:#1E293B;">
+          <strong><i class="bi bi-pencil-square me-1 text-primary"></i> Admin Requested Document Correction:</strong>
+          ${escapeHtml(p.doc_correction_reason)}
+        </div>
+      ` : '';
+
       const docsEl = document.getElementById('documentsList');
       if (!currentDocuments || currentDocuments.length === 0) {
-        docsEl.innerHTML = `
+        docsEl.innerHTML = correctionBanner + (canUploadDocs ? `
           <div class="text-center py-4">
             <i class="bi bi-file-earmark-arrow-up" style="font-size:2.2rem;color:var(--ink-40);"></i>
-            <p style="margin:8px 0 12px;font-size:13px;color:var(--ink-60);">No KYC or educational documents uploaded yet.</p>
+            <p style="margin:8px 0 12px;font-size:13px;color:var(--ink-60);">Please upload your Aadhaar Card &amp; PAN Card for Admin verification.</p>
             <button onclick="openEditModal(true)" class="btn btn-outline-primary btn-sm"><i class="bi bi-upload me-1"></i> Upload Documents</button>
           </div>
-        `;
+        ` : `
+          <div class="text-center py-4">
+            <i class="bi bi-shield-lock" style="font-size:2.2rem;color:var(--ink-40);"></i>
+            <p style="margin:8px 0 0;font-size:13px;color:var(--ink-60);">KYC document upload (Aadhaar &amp; PAN) is enabled only after you are <strong>Selected</strong> in an interview or when Admin grants edit permission.</p>
+          </div>
+        `);
       } else {
-        docsEl.innerHTML = `
+        docsEl.innerHTML = correctionBanner + `
           <div class="row g-2">
             ${currentDocuments.map(d => {
               let badgeHtml = '<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending Verification</span>';
@@ -507,14 +528,25 @@
     setBadge('badge_12th', '12th Marksheet');
     setBadge('badge_grad', 'Graduation Certificate');
 
+    const docsSection = document.getElementById('modalDocsSection');
+    if (docsSection) {
+      const allowed = !!window.canCandidateEditDocs;
+      docsSection.style.display = allowed ? 'block' : 'none';
+      docsSection.querySelectorAll('input[type="file"]').forEach(inp => { inp.disabled = !allowed; });
+    }
+
     const alertEl = document.getElementById('editAlert');
     alertEl.className = 'alert d-none';
     alertEl.textContent = '';
 
-    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editProfileModal'));
+    const modalEl = document.getElementById('editProfileModal');
+    if (modalEl && modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
 
-    if (focusDocs) {
+    if (focusDocs && window.canCandidateEditDocs) {
       setTimeout(() => {
         const sec = document.getElementById('modalDocsSection');
         if (sec) sec.scrollIntoView({ behavior: 'smooth' });

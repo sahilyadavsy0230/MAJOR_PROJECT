@@ -247,6 +247,8 @@ def init_db_tables():
                 conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_content BYTEA;"))
                 conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_extension VARCHAR(10);"))
                 conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS profile_photo_blob BYTEA;"))
+                conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS can_edit_documents BOOLEAN DEFAULT FALSE;"))
+                conn.execute(text("ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS doc_correction_reason TEXT;"))
                 conn.commit()
         except Exception as e:
             logger.info(f"Schema auto-migration info: {e}")
