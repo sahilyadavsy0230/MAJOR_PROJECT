@@ -65,7 +65,14 @@ app = FastAPI(
 async def add_security_headers(request: Request, call_next):
     # Enforce basic rate limit on sensitive POST endpoints (OWASP A07)
     path = request.url.path
-    if request.method == "POST" and path in ("/api/v1/auth/login", "/api/v1/auth/forgot-password", "/api/v1/contact"):
+    if request.method == "POST" and path in (
+        "/api/v1/auth/login",
+        "/api/v1/auth/register",
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/reset-password",
+        "/api/v1/supervisor/register",
+        "/api/v1/contact",
+    ):
         client_ip = request.client.host if request.client else "unknown"
         if not check_rate_limit(client_ip, limit=20, window_seconds=60):
             return JSONResponse(
@@ -83,6 +90,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()"
     if is_prod:
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
@@ -101,7 +109,7 @@ def check_rate_limit(client_ip: str, limit: int = 20, window_seconds: int = 60) 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
-    allow_credentials=True,
+    allow_credentials=(settings.ALLOWED_ORIGINS != ["*"]),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -120,7 +128,10 @@ def serve_profile_photo(filename: str):
     from backend.app.database.session import SessionLocal
     from backend.app.models.candidate import CandidateProfile
     from fastapi.responses import FileResponse, Response
-    clean_name = filename.split("?")[0].strip()
+    raw_name = filename.split("?")[0].strip()
+    if ".." in raw_name or "/" in raw_name or "\\" in raw_name:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    clean_name = os.path.basename(raw_name)
 
     # 1. Check local disk in uploads_dir
     local_p = uploads_dir / "photos" / clean_name
@@ -164,40 +175,53 @@ def serve_profile_photo(filename: str):
     raise HTTPException(status_code=404, detail="Photo not found")
 
 
+from fastapi import FastAPI, Request, Response, HTTPException, Depends
+from backend.app.security.auth import get_current_active_user
+from backend.app.models.user import User, UserRole
+
 @app.get("/uploads/documents/{subpath:path}")
-def serve_upload_documents(subpath: str):
+def serve_upload_documents(subpath: str, current_user: User = Depends(get_current_active_user)):
     from backend.app.database.session import SessionLocal
     from backend.app.models.document import Document
     from fastapi.responses import FileResponse, Response
     clean_subpath = subpath.split("?")[0].strip().replace("\\", "/")
+    if ".." in clean_subpath.split("/") or clean_subpath.startswith("/"):
+        raise HTTPException(status_code=400, detail="Invalid document path")
     filename = os.path.basename(clean_subpath)
 
-    # 1. Check local disk
-    local_p = uploads_dir / "documents" / clean_subpath
-    if local_p.exists() and local_p.is_file():
-        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "pdf"
-        media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
-        return FileResponse(str(local_p), media_type=media_type)
-
-    tmp_p = Path("/tmp/uploads/documents") / clean_subpath
-    if tmp_p.exists() and tmp_p.is_file():
-        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "pdf"
-        media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
-        return FileResponse(str(tmp_p), media_type=media_type)
-
-    # 2. Fallback to PostgreSQL database binary
+    # Enforce document ownership/RBAC before serving private KYC files
     db = SessionLocal()
     try:
         doc = db.query(Document).filter(
             Document.file_path.ilike(f"%{filename}")
         ).first()
+        if current_user.role == UserRole.CANDIDATE:
+            if not doc or doc.uploaded_by_user_id != current_user.id:
+                raise HTTPException(status_code=403, detail="Access denied to private document")
+        elif current_user.role not in (UserRole.ADMIN, UserRole.SUPERVISOR):
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        # 1. Check local disk
+        local_p = uploads_dir / "documents" / clean_subpath
+        if local_p.exists() and local_p.is_file():
+            ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "pdf"
+            media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
+            return FileResponse(str(local_p), media_type=media_type)
+
+        tmp_p = Path("/tmp/uploads/documents") / clean_subpath
+        if tmp_p.exists() and tmp_p.is_file():
+            ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "pdf"
+            media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
+            return FileResponse(str(tmp_p), media_type=media_type)
+
+        # 2. Fallback to PostgreSQL database binary
         if doc and doc.file_content:
             ext = (doc.file_extension or filename.rsplit(".", 1)[-1]).lower()
             media_type = "application/pdf" if ext == "pdf" else f"image/{ext}"
             return Response(
                 content=doc.file_content,
                 media_type=media_type,
-                headers={"Cache-Control": "public, max-age=86400"}
+                headers={"Cache-Control": "private, max-age=3600"}
             )
     finally:
         db.close()
@@ -206,8 +230,6 @@ def serve_upload_documents(subpath: str):
 
 
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
-# Serve uploaded files (restricted access via API endpoints)
-app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
 templates = Jinja2Templates(directory=str(templates_dir))
 # Ensure all rendered HTML is served as UTF-8 (prevents em-dash mojibake in browser)

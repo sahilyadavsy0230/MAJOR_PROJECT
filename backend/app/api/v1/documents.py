@@ -44,6 +44,13 @@ async def upload_document(
     if len(content) > max_bytes:
         raise HTTPException(status_code=400, detail=f"File too large (max {settings.MAX_FILE_SIZE_MB}MB)")
 
+    # Validate magic-byte file signature (prevents spoofed Content-Type HTML/SVG/EXE uploads)
+    is_pdf = content.startswith(b"%PDF-")
+    is_jpeg = content.startswith(b"\xff\xd8\xff")
+    is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
+    if not (is_pdf or is_jpeg or is_png):
+        raise HTTPException(status_code=400, detail="Invalid file signature. Only genuine PDF, JPEG, or PNG files are allowed.")
+
     docs_dir = os.path.join(settings.UPLOAD_DIR, "documents", str(app_id))
     try:
         os.makedirs(docs_dir, exist_ok=True)

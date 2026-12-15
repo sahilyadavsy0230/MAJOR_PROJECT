@@ -46,6 +46,12 @@ def _save_upload(upload: UploadFile, subfolder: str, max_mb: int = 10, allowed_t
     content = upload.file.read()
     if len(content) > max_mb * 1024 * 1024:
         raise HTTPException(status_code=400, detail=f"File {upload.filename} too large (max {max_mb} MB)")
+    is_pdf = content.startswith(b"%PDF-")
+    is_jpeg = content.startswith(b"\xff\xd8\xff")
+    is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    if not (is_pdf or is_jpeg or is_png or is_webp):
+        raise HTTPException(status_code=400, detail=f"Invalid file signature for {upload.filename}. Only genuine PDF, JPEG, PNG, or WebP files are allowed.")
     ext = upload.filename.rsplit(".", 1)[-1].lower() if "." in upload.filename else "bin"
     filename = f"{uuid.uuid4().hex}.{ext}"
     # Try to persist on disk (best-effort — will fail on Vercel read-only root, that's OK)
@@ -103,6 +109,10 @@ async def register_candidate(
     graduation_certificate: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db)
 ):
+    # Enforce minimum password length on registration
+    if not password or len(password.strip()) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+
     # Check duplicate email
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=400, detail="This email address is already registered")
@@ -561,11 +571,19 @@ async def forgot_password(
 
     # Determine base URL for reset link
     base_url = str(request.base_url).rstrip("/")
-    dev_mode = not getattr(settings, "SMTP_USER", "").strip() or settings.ENVIRONMENT == "development"
+    dev_mode = (
+        settings.ENVIRONMENT == "development"
+        and settings.DEBUG
+        and not getattr(settings, "SMTP_USER", "").strip()
+    )
 
     reset_url = None
     if user and user.is_active:
-        token = create_password_reset_token(user.email, expires_delta=timedelta(minutes=30))
+        token = create_password_reset_token(
+            user.email,
+            expires_delta=timedelta(minutes=30),
+            pwd_fingerprint=user.hashed_password[-12:] if user.hashed_password else None,
+        )
         reset_url = f"{base_url}/reset-password?token={token}"
 
         # Resolve friendly name
@@ -596,13 +614,17 @@ async def forgot_password(
 
 @router.get("/verify-reset-token")
 def verify_reset_token_endpoint(token: str, db: Session = Depends(get_db)):
-    email = verify_password_reset_token(token)
-    if not email:
+    payload = verify_password_reset_token(token, return_payload=True)
+    if not payload or not payload.get("sub"):
         raise HTTPException(status_code=400, detail="This password reset link is invalid or has expired. Please request a new one.")
 
+    email = payload.get("sub")
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=400, detail="User account is inactive or no longer exists.")
+
+    if payload.get("pwh") and user.hashed_password and payload.get("pwh") != user.hashed_password[-12:]:
+        raise HTTPException(status_code=400, detail="This password reset link has already been used. Please request a new one.")
 
     return {"valid": True, "email": email}
 
@@ -625,13 +647,17 @@ async def reset_password(
     if len(p1) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
 
-    email = verify_password_reset_token(t)
-    if not email:
+    payload_tok = verify_password_reset_token(t, return_payload=True)
+    if not payload_tok or not payload_tok.get("sub"):
         raise HTTPException(status_code=400, detail="This password reset link has expired or is invalid. Please request a new link.")
 
+    email = payload_tok.get("sub")
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=400, detail="User account not found or is inactive.")
+
+    if payload_tok.get("pwh") and user.hashed_password and payload_tok.get("pwh") != user.hashed_password[-12:]:
+        raise HTTPException(status_code=400, detail="This password reset link has already been used. Please request a new link.")
 
     user.hashed_password = get_password_hash(p1)
     db.commit()
