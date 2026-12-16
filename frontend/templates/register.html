@@ -69,29 +69,48 @@
                   </select>
                 </div>
 
+                <div class="col-12">
+                  <div class="p-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px;">
+                    <div style="font-size: 13px; color: #1E293B;" id="gpsRegStatus">
+                      <i class="bi bi-geo-alt-fill text-primary me-1"></i>
+                      <strong>GPS Auto-Detect:</strong> Requesting location to fetch Address, Sub-Area &amp; City...
+                    </div>
+                    <button type="button" onclick="fetchRegistrationGPS()" class="btn btn-sm btn-outline-primary" style="border-radius: 8px; font-weight: 600;">
+                      <i class="bi bi-crosshair me-1"></i> Refresh GPS
+                    </button>
+                  </div>
+                  <input type="hidden" name="gps_latitude" id="regLatInput">
+                  <input type="hidden" name="gps_longitude" id="regLngInput">
+                </div>
+
                 <div class="col-md-6">
-                  <label class="pg-form-label">Current Address</label>
-                  <input type="text" name="current_address" class="pg-input" placeholder="Current address details">
+                  <label class="pg-form-label">Current Address (Auto-fetched via GPS)</label>
+                  <input type="text" name="current_address" id="regAddressInput" class="pg-input" placeholder="Auto-filled from GPS or enter address">
                 </div>
 
                 <div class="col-md-6">
                   <label class="pg-form-label">Permanent Address</label>
-                  <input type="text" name="permanent_address" class="pg-input" placeholder="Permanent address details">
+                  <input type="text" name="permanent_address" id="regPermAddressInput" class="pg-input" placeholder="Permanent address details">
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
+                  <label class="pg-form-label">Sub-Area / Locality *</label>
+                  <input type="text" name="subarea" id="regSubareaInput" class="pg-input" placeholder="e.g. Thergaon / Wakad" required>
+                </div>
+
+                <div class="col-md-3">
                   <label class="pg-form-label">City *</label>
-                  <input type="text" name="city" class="pg-input" placeholder="e.g. Pune" required>
+                  <input type="text" name="city" id="regCityInput" class="pg-input" placeholder="e.g. Pune" required>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
                   <label class="pg-form-label">State *</label>
-                  <input type="text" name="state" class="pg-input" placeholder="e.g. Maharashtra" required>
+                  <input type="text" name="state" id="regStateInput" class="pg-input" placeholder="e.g. Maharashtra" required>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
                   <label class="pg-form-label">PIN Code *</label>
-                  <input type="text" name="pin_code" class="pg-input" placeholder="e.g. 411033" required>
+                  <input type="text" name="pin_code" id="regPinInput" class="pg-input" placeholder="e.g. 411033" required>
                 </div>
               </div>
             </div>
@@ -154,6 +173,58 @@ function calcAge(dobStr) {
     document.getElementById('ageInput').value = age;
   }
 }
+
+async function fetchRegistrationGPS() {
+  const statusEl = document.getElementById('gpsRegStatus');
+  if (!navigator.geolocation) {
+    statusEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> GPS not supported by this browser. Please enter Address, Sub-Area &amp; City manually.';
+    return;
+  }
+
+  statusEl.innerHTML = '<i class="bi bi-geo-alt-fill text-primary me-1"></i> <strong>GPS Auto-Detect:</strong> Fetching your current location...';
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      document.getElementById('regLatInput').value = lat;
+      document.getElementById('regLngInput').value = lng;
+
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`, {
+          headers: { 'Accept-Language': 'en' }
+        });
+        if (!res.ok) throw new Error('Reverse geocoding failed');
+        const data = await res.json();
+        const addr = data.address || {};
+
+        const subareaVal = addr.suburb || addr.neighbourhood || addr.residential || addr.quarter || addr.village || addr.town || addr.city_district || '';
+        const cityVal = addr.city || addr.town || addr.state_district || addr.county || '';
+        const stateVal = addr.state || '';
+        const pinVal = addr.postcode || '';
+        const streetParts = [addr.house_number, addr.road, addr.amenity, addr.industrial].filter(Boolean);
+        const fullAddr = streetParts.length ? streetParts.join(', ') : (data.display_name || '');
+
+        if (fullAddr) document.getElementById('regAddressInput').value = fullAddr;
+        if (subareaVal) document.getElementById('regSubareaInput').value = subareaVal;
+        if (cityVal) document.getElementById('regCityInput').value = cityVal;
+        if (stateVal) document.getElementById('regStateInput').value = stateVal;
+        if (pinVal) document.getElementById('regPinInput').value = pinVal;
+
+        statusEl.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i> <strong>GPS Location Detected:</strong> ${subareaVal ? subareaVal + ', ' : ''}${cityVal || 'Coordinates captured'} (${lat}, ${lng})`;
+      } catch (err) {
+        statusEl.innerHTML = `<i class="bi bi-exclamation-circle-fill text-warning me-1"></i> GPS coordinates captured (${lat}, ${lng}), but address lookup failed. Please fill fields manually.`;
+      }
+    },
+    (err) => {
+      statusEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> Location permission denied or GPS off. Please enable GPS &amp; click <strong>Refresh GPS</strong>, or enter manually.';
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  fetchRegistrationGPS();
+});
 
 function previewPhoto(input) {
   if (input.files && input.files[0]) {

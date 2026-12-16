@@ -92,9 +92,12 @@ async def register_candidate(
     gender: str = Form(None),
     current_address: str = Form(None),
     permanent_address: str = Form(None),
+    subarea: str = Form(None),
     city: str = Form(None),
     state: str = Form(None),
     pin_code: str = Form(None),
+    gps_latitude: str = Form(None),
+    gps_longitude: str = Form(None),
     qualification: str = Form(None),
     experience: str = Form(None),
     preferred_job: str = Form(None),
@@ -158,9 +161,12 @@ async def register_candidate(
         gender=gender,
         current_address=current_address,
         permanent_address=permanent_address,
+        subarea=subarea.strip() if subarea else None,
         city=city,
         state=state,
         pin_code=pin_code,
+        gps_latitude=gps_latitude.strip() if gps_latitude else None,
+        gps_longitude=gps_longitude.strip() if gps_longitude else None,
         qualification=qualification,
         experience=experience,
         preferred_job=preferred_job,
@@ -395,6 +401,7 @@ def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_curre
             "gender": cp.gender,
             "current_address": cp.current_address,
             "permanent_address": cp.permanent_address,
+            "subarea": getattr(cp, "subarea", None),
             "city": cp.city,
             "state": cp.state,
             "pin_code": cp.pin_code,
@@ -454,6 +461,7 @@ async def update_candidate_profile(
     gender: Optional[str] = Form(None),
     current_address: Optional[str] = Form(None),
     permanent_address: Optional[str] = Form(None),
+    subarea: Optional[str] = Form(None),
     city: Optional[str] = Form(None),
     state: Optional[str] = Form(None),
     pin_code: Optional[str] = Form(None),
@@ -496,6 +504,8 @@ async def update_candidate_profile(
         cp.current_address = current_address.strip()
     if permanent_address is not None:
         cp.permanent_address = permanent_address.strip()
+    if subarea is not None:
+        cp.subarea = subarea.strip()
     if city is not None:
         cp.city = city.strip()
     if state is not None:
@@ -593,6 +603,7 @@ async def update_candidate_profile(
             "gender": cp.gender,
             "current_address": cp.current_address,
             "permanent_address": cp.permanent_address,
+            "subarea": getattr(cp, "subarea", None),
             "city": cp.city,
             "state": cp.state,
             "pin_code": cp.pin_code,

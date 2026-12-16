@@ -330,6 +330,7 @@ def get_application_detail(app_id: int, db: Session = Depends(get_db), admin=Dep
             "gender": cp.gender,
             "current_address": cp.current_address,
             "permanent_address": cp.permanent_address,
+            "subarea": getattr(cp, "subarea", None),
             "city": cp.city,
             "state": cp.state,
             "pin_code": cp.pin_code,
