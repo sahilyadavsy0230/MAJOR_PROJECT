@@ -1282,20 +1282,78 @@ textarea.pg-input {
   flex-wrap: wrap;
 }
 
-/* ── RESPONSIVE ────────────────────────────────────────────── */
+/* ── RESPONSIVE (Mobile & Tablet only — Desktop > 1100px untouched) ── */
+.mobile-dash-bar {
+  display: none;
+}
+
+.sidebar-mobile-backdrop {
+  display: none;
+}
+
 @media (max-width: 1100px) {
-  .main-content {
-    margin-left: 0;
-    padding: 1.25rem 1.5rem;
-    padding-top: 5rem;
+  .mobile-dash-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    padding: 0 1rem;
+    background: var(--ink);
+    z-index: 1030;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.14);
+  }
+
+  .mobile-dash-toggle {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    cursor: pointer;
   }
 
   .sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 270px;
+    max-width: 82vw;
+    height: 100vh;
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform 0.28s ease;
+    z-index: 1060 !important;
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-mobile-backdrop.show {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+    z-index: 1055;
+  }
+
+  .main-content {
+    margin-left: 0;
+    padding: 4.75rem 1rem 1.5rem;
     width: 100%;
-    height: auto;
-    position: relative !important;
-    flex-direction: row;
-    flex-wrap: wrap;
+    max-width: 100vw;
+    overflow-x: hidden;
   }
 
   .bento-grid {
@@ -1308,6 +1366,11 @@ textarea.pg-input {
 }
 
 @media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
 
   .nav-links,
   .nav-ctas {
@@ -1318,12 +1381,98 @@ textarea.pg-input {
     display: flex !important;
   }
 
+  .pg-navbar {
+    padding: 10px 0;
+  }
+
+  .pg-navbar .brand-name {
+    font-size: 1.15rem !important;
+  }
+
   .hero-title {
-    font-size: clamp(2.8rem, 10vw, 5rem) !important;
+    font-size: clamp(2.2rem, 9vw, 3.6rem) !important;
   }
 
   .section-heading {
-    font-size: clamp(1.8rem, 8vw, 3rem) !important;
+    font-size: clamp(1.65rem, 7vw, 2.5rem) !important;
+  }
+
+  .section {
+    padding: 3rem 0 !important;
+  }
+
+  .page-hero {
+    padding: 6.25rem 0 2.75rem !important;
+  }
+
+  .dash-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .dash-title {
+    font-size: 1.55rem !important;
+  }
+
+  .content-card {
+    border-radius: 16px !important;
+  }
+
+  .content-card-header,
+  .content-card-body {
+    padding: 1rem !important;
+  }
+
+  .bento-card,
+  .stat-card,
+  .job-card,
+  .candidate-card {
+    padding: 1.15rem !important;
+  }
+
+  .stat-val {
+    font-size: 1.5rem !important;
+  }
+
+  /* Prevent wide tables from breaking mobile layout */
+  .content-card-body table,
+  .table-responsive table,
+  table.table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .doc-row {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+
+  .doc-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .cta-section {
+    padding: 2.25rem 1.25rem !important;
+    border-radius: 24px !important;
+  }
+
+  .pg-footer {
+    padding: 3rem 0 1.5rem !important;
+  }
+
+  .modal-dialog {
+    margin: 0.65rem !important;
+    max-width: calc(100vw - 1.3rem) !important;
+  }
+
+  .pg-center-watermark {
+    width: 82vw;
+    height: 82vw;
   }
 }
 

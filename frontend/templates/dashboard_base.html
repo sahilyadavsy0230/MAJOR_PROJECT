@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
   <!-- Custom Blue & White CSS — LAST to override Bootstrap -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261215">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261218">
 
   <style>
     /* Dashboard-specific overrides (transparent body so centered z-index:-1 watermark shows behind) */
@@ -40,6 +40,19 @@
   <div class="pg-center-watermark">
     <img src="/static/img/prashant_logo.jpg" alt="">
   </div>
+
+  <!-- ── MOBILE DASHBOARD TOP BAR (hidden on desktop) ────── -->
+  <div class="mobile-dash-bar" id="mobileDashBar">
+    <div class="d-flex align-items-center gap-2">
+      <img src="/static/img/prashant_logo.jpg" alt="Prashant Group"
+        style="height:32px;width:32px;object-fit:contain;border-radius:6px;background:#fff;padding:2px;">
+      <span style="font-family:var(--font-serif);font-size:1.15rem;color:#fff;font-weight:700;">Prashant Group</span>
+    </div>
+    <button type="button" class="mobile-dash-toggle" id="mobileSidebarToggle" onclick="toggleMobileSidebar()" aria-label="Toggle Menu">
+      <i class="bi bi-list"></i>
+    </button>
+  </div>
+  <div class="sidebar-mobile-backdrop" id="sidebarMobileBackdrop" onclick="closeMobileSidebar()"></div>
 
   <!-- ── SIDEBAR ─────────────────────────────────────────── -->
   <aside class="sidebar" id="sidebar">
@@ -212,7 +225,25 @@
       if (link.href && link.href === window.location.href) {
         link.classList.add('active');
       }
+      link.addEventListener('click', () => {
+        if (window.innerWidth <= 1100) closeMobileSidebar();
+      });
     });
+
+    function toggleMobileSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarMobileBackdrop');
+      if (!sb || !bd) return;
+      sb.classList.toggle('mobile-open');
+      bd.classList.toggle('show');
+    }
+
+    function closeMobileSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarMobileBackdrop');
+      if (sb) sb.classList.remove('mobile-open');
+      if (bd) bd.classList.remove('show');
+    }
   </script>
 
   {% block extra_js %}{% endblock %}
