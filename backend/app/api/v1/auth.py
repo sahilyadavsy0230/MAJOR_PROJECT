@@ -1,7 +1,8 @@
 import os
 import shutil
 import uuid
-from datetime import timedelta, datetime
+import secrets
+from datetime import timedelta, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Form, UploadFile, File, Request, Body
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -17,9 +18,11 @@ from backend.app.models.document import Document, DocumentStatus
 from backend.app.security.auth import (
     get_password_hash, verify_password, create_access_token,
     create_password_reset_token, verify_password_reset_token,
-    get_current_active_user
+    get_current_active_user, validate_password_strength
 )
-from backend.app.services.email_service import send_password_reset_email
+from backend.app.services.email_service import send_password_reset_email, send_email_with_attachment
+from backend.app.services.audit_service import record_admin_audit
+from backend.app.services.malware_scan import scan_file_for_malware
 from backend.app.config import settings
 
 router = APIRouter()
@@ -47,6 +50,13 @@ def _save_upload(upload: UploadFile, subfolder: str, max_mb: int = 10, allowed_t
     content = upload.file.read()
     if len(content) > max_mb * 1024 * 1024:
         raise HTTPException(status_code=400, detail=f"File {upload.filename} too large (max {max_mb} MB)")
+    is_pdf = content.startswith(b"%PDF-") and b"%%EOF" in content[-1024:]
+    is_jpeg = content.startswith(b"\xff\xd8\xff")
+    is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    if not (is_pdf or is_jpeg or is_png or is_webp):
+        raise HTTPException(status_code=400, detail=f"Invalid file signature for {upload.filename}. Only genuine PDF, JPEG, PNG, or WebP files are allowed.")
+    scan_file_for_malware(content, upload.filename or "")
     ext = upload.filename.rsplit(".", 1)[-1].lower() if "." in upload.filename else "bin"
     filename = f"{uuid.uuid4().hex}.{ext}"
     # Try to persist on disk (best-effort — will fail on Vercel read-only root, that's OK)
@@ -83,9 +93,12 @@ async def register_candidate(
     gender: str = Form(None),
     current_address: str = Form(None),
     permanent_address: str = Form(None),
+    subarea: str = Form(None),
     city: str = Form(None),
     state: str = Form(None),
     pin_code: str = Form(None),
+    gps_latitude: str = Form(None),
+    gps_longitude: str = Form(None),
     qualification: str = Form(None),
     experience: str = Form(None),
     preferred_job: str = Form(None),
@@ -95,37 +108,21 @@ async def register_candidate(
     source: str = Form(None),
     # Profile photo (mandatory)
     profile_photo: UploadFile = File(...),
-    # Mandatory documents
-    aadhaar_card: UploadFile = File(...),
-    pan_card: UploadFile = File(...),
+    # Documents (optional at registration; Aadhaar & PAN submitted after interview selection)
+    aadhaar_card: Optional[UploadFile] = File(None),
+    pan_card: Optional[UploadFile] = File(None),
     # Optional documents
     marksheet_10th: Optional[UploadFile] = File(None),
     marksheet_12th: Optional[UploadFile] = File(None),
     graduation_certificate: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db)
 ):
-    # Validate and normalize mandatory mobile number
-    digits = "".join(ch for ch in str(phone) if ch.isdigit())
-    if len(digits) < 10:
-        raise HTTPException(status_code=400, detail="Please enter a valid 10-digit mobile number")
-    clean_phone = digits[-10:]
+    # Enforce strong password policy (min 8 chars, letter + digit, <= 72 bytes)
+    validate_password_strength(password)
 
-    if db.query(User).filter(
-        or_(
-            User.phone == clean_phone,
-            User.phone == f"+91{clean_phone}",
-            User.phone == f"91{clean_phone}"
-        )
-    ).first():
-        raise HTTPException(status_code=400, detail="This mobile number is already registered. Please sign in.")
-
-    # Validate optional email address if provided
-    clean_email = email.strip().lower() if email and email.strip() else None
-    if clean_email:
-        if "@" not in clean_email or "." not in clean_email:
-            raise HTTPException(status_code=400, detail="Invalid email address format")
-        if db.query(User).filter(func.lower(User.email) == clean_email).first():
-            raise HTTPException(status_code=400, detail="This email address is already registered")
+    # Check duplicate email
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="This email address is already registered")
 
     img_types = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
     doc_types = {"application/pdf", "image/jpeg", "image/jpg", "image/png"}
@@ -135,9 +132,13 @@ async def register_candidate(
         raise HTTPException(status_code=400, detail="Profile photo must be JPEG/PNG/WebP")
     profile_photo_path, profile_photo_bytes, _ = _save_upload(profile_photo, "photos", allowed_types=img_types)
 
-    # ── Validate mandatory documents BEFORE creating the user ──
-    aadhaar_path, aadhaar_bytes, aadhaar_ext = _save_upload(aadhaar_card, "documents/temp", allowed_types=doc_types)
-    pan_path, pan_bytes, pan_ext = _save_upload(pan_card, "documents/temp", allowed_types=doc_types)
+    # ── Save Aadhaar/PAN only if provided (normally uploaded post-selection) ──
+    aadhaar_data = None
+    if aadhaar_card and aadhaar_card.filename:
+        aadhaar_data = _save_upload(aadhaar_card, "documents/temp", allowed_types=doc_types)
+    pan_data = None
+    if pan_card and pan_card.filename:
+        pan_data = _save_upload(pan_card, "documents/temp", allowed_types=doc_types)
 
     # ── Create User & Profile ─────────────────────────────────
     user = User(
@@ -166,9 +167,12 @@ async def register_candidate(
         gender=gender,
         current_address=current_address,
         permanent_address=permanent_address,
+        subarea=subarea.strip() if subarea else None,
         city=city,
         state=state,
         pin_code=pin_code,
+        gps_latitude=gps_latitude.strip() if gps_latitude else None,
+        gps_longitude=gps_longitude.strip() if gps_longitude else None,
         qualification=qualification,
         experience=experience,
         preferred_job=preferred_job,
@@ -215,10 +219,14 @@ async def register_candidate(
     # with a special marker so admin can see during application review.
     doc_entries = []
 
-    aadhaar_perm = move_to_permanent(aadhaar_path, user.id, "aadhaar")
-    pan_perm     = move_to_permanent(pan_path,     user.id, "pan")
-    doc_entries.append(("Aadhaar Card",  aadhaar_perm, aadhaar_bytes, aadhaar_ext, True))
-    doc_entries.append(("PAN Card",      pan_perm,     pan_bytes,     pan_ext,     True))
+    if aadhaar_data:
+        aadhaar_path, aadhaar_bytes, aadhaar_ext = aadhaar_data
+        aadhaar_perm = move_to_permanent(aadhaar_path, user.id, "aadhaar")
+        doc_entries.append(("Aadhaar Card", aadhaar_perm, aadhaar_bytes, aadhaar_ext, True))
+    if pan_data:
+        pan_path, pan_bytes, pan_ext = pan_data
+        pan_perm = move_to_permanent(pan_path, user.id, "pan")
+        doc_entries.append(("PAN Card", pan_perm, pan_bytes, pan_ext, True))
 
     if marksheet_10th and marksheet_10th.filename:
         try:
@@ -327,40 +335,90 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
                 detail="Your supervisor registration is pending approval by Prashant Group admin."
             )
 
+    if user.role == UserRole.ADMIN:
+        otp = f"{secrets.randbelow(1000000):06d}"
+        user.admin_otp_hash = get_password_hash(otp)
+        user.admin_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        db.commit()
+        html_otp = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden;">
+          <div style="background: #2563EB; padding: 20px 24px;">
+            <h2 style="color: #fff; margin: 0; font-size: 18px;">Admin Login Verification OTP — Prashant Group</h2>
+          </div>
+          <div style="padding: 24px; background: #fff;">
+            <p style="color: #1E293B; font-size: 14px;">Use the one-time password below to complete your Admin Portal sign-in. This OTP expires in <strong>5 minutes</strong>.</p>
+            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 16px; text-align: center; margin: 18px 0;">
+              <span style="font-size: 28px; font-weight: 800; letter-spacing: 8px; color: #1D4ED8; font-family: monospace;">{otp}</span>
+            </div>
+            <p style="color: #64748B; font-size: 12px;">If you did not attempt to sign in, rotate your password immediately.</p>
+          </div>
+        </div>
+        """
+        try:
+            send_email_with_attachment(user.email, "Admin Login OTP | Prashant Group", html_otp)
+        except Exception:
+            pass
+        return {
+            "mfa_required": True,
+            "email": user.email,
+            "role": user.role,
+            "message": "A 6-digit verification OTP has been sent to your admin email address."
+        }
+
     expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    sub_val = user.phone or user.email or str(user.id)
-    role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
-    token = create_access_token(
-        data={
-            "sub": sub_val,
-            "user_id": user.id,
-            "role": role_str,
-            "phone": user.phone or "",
-            "email": user.email or "",
-        },
-        expires_delta=expires
-    )
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "role": role_str,
-        "phone": user.phone or "",
-        "email": user.email or "",
-        "user_id": user.id
-    }
+    tv = getattr(user, "token_version", 1) or 1
+    token = create_access_token(data={"sub": user.email, "role": user.role, "tv": tv}, expires_delta=expires)
+    return {"access_token": token, "token_type": "bearer", "role": user.role}
+
+
+@router.post("/verify-admin-otp")
+async def verify_admin_otp(
+    request: Request,
+    email: str = Form(...),
+    otp: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(User.email == email.strip()).first()
+    if not user or user.role != UserRole.ADMIN or not user.is_active:
+        raise HTTPException(status_code=401, detail="Invalid admin account or OTP")
+    if not user.admin_otp_hash or not user.admin_otp_expires_at:
+        raise HTTPException(status_code=400, detail="No active OTP found. Please sign in again.")
+    exp = user.admin_otp_expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > exp:
+        user.admin_otp_hash = None
+        user.admin_otp_expires_at = None
+        db.commit()
+        raise HTTPException(status_code=401, detail="OTP has expired. Please sign in again.")
+    if not verify_password(otp.strip(), user.admin_otp_hash):
+        raise HTTPException(status_code=401, detail="Invalid OTP code")
+
+    user.admin_otp_hash = None
+    user.admin_otp_expires_at = None
+    db.commit()
+
+    client_ip = request.client.host if request.client else None
+    record_admin_audit(db, user, "ADMIN_MFA_LOGIN", target_type="User", target_id=user.id, details="Admin Email-OTP MFA verified", ip_address=client_ip)
+
+    expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    tv = getattr(user, "token_version", 1) or 1
+    token = create_access_token(data={"sub": user.email, "role": user.role, "tv": tv}, expires_delta=expires)
+    return {"access_token": token, "token_type": "bearer", "role": user.role}
 
 
 
 @router.post("/logout")
 def logout_user(
     db: Session = Depends(get_db),
-    current_user: User = Depends(__import__('backend.app.security.auth', fromlist=['get_current_active_user']).get_current_active_user)
+    current_user: User = Depends(get_current_active_user)
 ):
-    """Marks supervisor offline and terminates active session tracking."""
+    """Revokes active JWT access tokens via token_version increment and marks supervisor offline."""
+    current_user.token_version = (getattr(current_user, "token_version", 1) or 1) + 1
     if current_user.role == UserRole.SUPERVISOR and current_user.supervisor_profile:
         sup = current_user.supervisor_profile
         sup.last_seen_at = None
-        db.commit()
+    db.commit()
     return {"message": "Logged out successfully"}
 
 
@@ -383,6 +441,7 @@ def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_curre
             "gender": cp.gender,
             "current_address": cp.current_address,
             "permanent_address": cp.permanent_address,
+            "subarea": getattr(cp, "subarea", None),
             "city": cp.city,
             "state": cp.state,
             "pin_code": cp.pin_code,
@@ -394,6 +453,8 @@ def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_curre
             "preferred_shift": cp.preferred_shift,
             "source": cp.source,
             "profile_photo": normalize_web_path(cp.profile_photo),
+            "can_edit_documents": bool(getattr(cp, "can_edit_documents", False)),
+            "doc_correction_reason": getattr(cp, "doc_correction_reason", None),
         }
         # Retrieve candidate documents (Aadhaar, PAN, marksheets, etc.)
         docs = db.query(Document).filter(
@@ -441,6 +502,7 @@ async def update_candidate_profile(
     gender: Optional[str] = Form(None),
     current_address: Optional[str] = Form(None),
     permanent_address: Optional[str] = Form(None),
+    subarea: Optional[str] = Form(None),
     city: Optional[str] = Form(None),
     state: Optional[str] = Form(None),
     pin_code: Optional[str] = Form(None),
@@ -483,6 +545,8 @@ async def update_candidate_profile(
         cp.current_address = current_address.strip()
     if permanent_address is not None:
         cp.permanent_address = permanent_address.strip()
+    if subarea is not None:
+        cp.subarea = subarea.strip()
     if city is not None:
         cp.city = city.strip()
     if state is not None:
@@ -523,6 +587,16 @@ async def update_candidate_profile(
 
     for doc_label, upload_file in doc_updates:
         if upload_file and upload_file.filename:
+            from backend.app.models.application import JobApplication, ApplicationStatus
+            has_selected = db.query(JobApplication).filter(
+                JobApplication.candidate_id == cp.id,
+                JobApplication.status == ApplicationStatus.SELECTED,
+            ).first() is not None
+            if not has_selected and not bool(getattr(cp, "can_edit_documents", False)):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Document upload/editing is only enabled after interview selection or when admin grants permission."
+                )
             p, file_bytes, ext = _save_upload(
                 upload_file,
                 f"documents/user_{current_user.id}",
@@ -570,6 +644,7 @@ async def update_candidate_profile(
             "gender": cp.gender,
             "current_address": cp.current_address,
             "permanent_address": cp.permanent_address,
+            "subarea": getattr(cp, "subarea", None),
             "city": cp.city,
             "state": cp.state,
             "pin_code": cp.pin_code,
@@ -619,11 +694,19 @@ async def forgot_password(
 
     # Determine base URL for reset link
     base_url = str(request.base_url).rstrip("/")
-    dev_mode = not getattr(settings, "SMTP_USER", "").strip() or settings.ENVIRONMENT == "development"
+    dev_mode = (
+        settings.ENVIRONMENT == "development"
+        and settings.DEBUG
+        and not getattr(settings, "SMTP_USER", "").strip()
+    )
 
     reset_url = None
     if user and user.is_active:
-        token = create_password_reset_token(user.email, expires_delta=timedelta(minutes=30))
+        token = create_password_reset_token(
+            user.email,
+            expires_delta=timedelta(minutes=30),
+            pwd_fingerprint=user.hashed_password[-12:] if user.hashed_password else None,
+        )
         reset_url = f"{base_url}/reset-password?token={token}"
 
         # Resolve friendly name
@@ -654,13 +737,17 @@ async def forgot_password(
 
 @router.get("/verify-reset-token")
 def verify_reset_token_endpoint(token: str, db: Session = Depends(get_db)):
-    email = verify_password_reset_token(token)
-    if not email:
+    payload = verify_password_reset_token(token, return_payload=True)
+    if not payload or not payload.get("sub"):
         raise HTTPException(status_code=400, detail="This password reset link is invalid or has expired. Please request a new one.")
 
+    email = payload.get("sub")
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=400, detail="User account is inactive or no longer exists.")
+
+    if payload.get("pwh") and user.hashed_password and payload.get("pwh") != user.hashed_password[-12:]:
+        raise HTTPException(status_code=400, detail="This password reset link has already been used. Please request a new one.")
 
     return {"valid": True, "email": email}
 
@@ -680,18 +767,22 @@ async def reset_password(
         raise HTTPException(status_code=400, detail="Please fill in both password fields.")
     if p1 != p2:
         raise HTTPException(status_code=400, detail="New password and confirm password do not match.")
-    if len(p1) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+    validate_password_strength(p1)
 
-    email = verify_password_reset_token(t)
-    if not email:
+    payload_tok = verify_password_reset_token(t, return_payload=True)
+    if not payload_tok or not payload_tok.get("sub"):
         raise HTTPException(status_code=400, detail="This password reset link has expired or is invalid. Please request a new link.")
 
+    email = payload_tok.get("sub")
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=400, detail="User account not found or is inactive.")
 
+    if payload_tok.get("pwh") and user.hashed_password and payload_tok.get("pwh") != user.hashed_password[-12:]:
+        raise HTTPException(status_code=400, detail="This password reset link has already been used. Please request a new link.")
+
     user.hashed_password = get_password_hash(p1)
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
     db.commit()
 
     return {

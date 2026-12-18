@@ -5,10 +5,11 @@ from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse, Response
 from backend.app.database.session import get_db
 from backend.app.models.user import User, UserRole
-from backend.app.models.application import JobApplication
+from backend.app.models.application import JobApplication, ApplicationStatus
 from backend.app.models.document import Document, DocumentStatus
 from backend.app.security.auth import get_current_active_user
 from backend.app.config import settings
+from backend.app.services.malware_scan import scan_file_for_malware
 
 router = APIRouter()
 
@@ -25,10 +26,15 @@ async def upload_document(
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
 
-    # Ownership check: candidate can only upload to their own application
+    # Ownership & permission check: candidate can only upload after SELECTED or when admin granted edit permission
     if current_user.role == UserRole.CANDIDATE:
         if app.candidate.user_id != current_user.id:
             raise HTTPException(status_code=403, detail="Not your application")
+        if app.status != ApplicationStatus.SELECTED and not bool(getattr(app.candidate, "can_edit_documents", False)):
+            raise HTTPException(
+                status_code=403,
+                detail="Document upload is only enabled after you are selected from the interview or when admin grants permission."
+            )
 
     allowed = {"application/pdf", "image/jpeg", "image/jpg", "image/png"}
     if file.content_type not in allowed:
@@ -38,6 +44,14 @@ async def upload_document(
     content = await file.read()
     if len(content) > max_bytes:
         raise HTTPException(status_code=400, detail=f"File too large (max {settings.MAX_FILE_SIZE_MB}MB)")
+
+    # Validate magic-byte file signature + basic PDF trailer (prevents spoofed/malformed uploads)
+    is_pdf = content.startswith(b"%PDF-") and b"%%EOF" in content[-1024:]
+    is_jpeg = content.startswith(b"\xff\xd8\xff")
+    is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
+    if not (is_pdf or is_jpeg or is_png):
+        raise HTTPException(status_code=400, detail="Invalid file signature or malformed document. Only valid PDF, JPEG, or PNG files are allowed.")
+    scan_file_for_malware(content, file.filename or "")
 
     docs_dir = os.path.join(settings.UPLOAD_DIR, "documents", str(app_id))
     try:
@@ -78,7 +92,7 @@ async def upload_document(
 @router.get("/view/{doc_id}")
 def view_document(doc_id: int, db: Session = Depends(get_db),
                   current_user: User = Depends(get_current_active_user)):
-    """Secure document view — Admin/Supervisor can access any; candidate only their own."""
+    """Secure document view — Admin can access any; candidate only their own."""
     doc = db.query(Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -89,6 +103,8 @@ def view_document(doc_id: int, db: Session = Depends(get_db),
             owner_id = doc.application.candidate.user_id
         if owner_id != current_user.id:
             raise HTTPException(status_code=403, detail="Access denied")
+    elif current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only HR Admin or document owner can access private KYC documents")
 
     # Determine extension and media type
     ext = (doc.file_extension or (doc.file_path.rsplit(".", 1)[-1] if "." in doc.file_path else "pdf")).lower()

@@ -35,7 +35,7 @@
     <h5 style="margin:0; font-family:var(--font-serif);font-size:1.15rem;">
       <i class="bi bi-file-earmark-check text-coral me-2"></i>My Documents &amp; KYC
     </h5>
-    <button onclick="openEditModal(true)" class="btn btn-outline-secondary btn-sm" style="border-radius:8px;font-weight:600;padding:6px 12px;font-size:12px;">
+    <button id="updateDocsHeaderBtn" onclick="openEditModal(true)" class="btn btn-outline-secondary btn-sm d-none" style="border-radius:8px;font-weight:600;padding:6px 12px;font-size:12px;">
       <i class="bi bi-cloud-arrow-up me-1"></i> Update Documents
     </button>
   </div>
@@ -77,7 +77,7 @@
           <div class="p-3 mb-4 rounded-3 d-flex align-items-center gap-3"
             style="background:#f9fafb;border:1px solid var(--ink-05);">
             <div id="editPhotoPreview"
-              style="width:72px;height:72px;border-radius:14px;overflow:hidden;background:#FDF1EE;display:flex;align-items:center;justify-content:center;color:var(--coral);font-size:2rem;flex-shrink:0;border:2px solid rgba(224,90,58,0.25);">
+              style="width:72px;height:72px;border-radius:14px;overflow:hidden;background:#EFF6FF;display:flex;align-items:center;justify-content:center;color:var(--coral);font-size:2rem;flex-shrink:0;border:2px solid rgba(224,90,58,0.25);">
               <i class="bi bi-person-fill"></i>
             </div>
             <div style="flex:1;">
@@ -288,8 +288,7 @@
   }
 
   function viewMyDoc(docId) {
-    const token = localStorage.getItem('token');
-    window.open(`/api/v1/documents/view/${docId}?token=${token || ''}`, '_blank');
+    openProtectedFile(`/api/v1/documents/view/${docId}`);
   }
 
   async function loadDashboard() {
@@ -308,7 +307,7 @@
       document.getElementById('profileCard').innerHTML = `
       <div class="content-card-body d-flex align-items-center justify-content-between gap-4 flex-wrap">
         <div class="d-flex align-items-center gap-3 flex-wrap">
-          <div class="candidate-avatar" style="width:76px;height:76px;border-radius:16px;overflow:hidden;background:#FDF1EE;display:flex;align-items:center;justify-content:center;color:var(--coral);font-size:2.4rem;flex-shrink:0;border:2px solid rgba(224,90,58,0.25);">
+          <div class="candidate-avatar" style="width:76px;height:76px;border-radius:16px;overflow:hidden;background:#EFF6FF;display:flex;align-items:center;justify-content:center;color:var(--coral);font-size:2.4rem;flex-shrink:0;border:2px solid rgba(224,90,58,0.25);">
             ${photoUrl
           ? `<img src="${photoUrl}" onerror="this.onerror=null; this.parentElement.innerHTML='<i class=\\'bi bi-person-fill\\'></i>';" style="width:100%;height:100%;object-fit:cover;">`
           : '<i class="bi bi-person-fill"></i>'}
@@ -338,17 +337,38 @@
     `;
 
       // ── Render Documents Section ──
+      const hasSelectedApp = (appsRes && appsRes.applications ? appsRes.applications : []).some(a => a.status === 'SELECTED');
+      const canUploadDocs = hasSelectedApp || !!p.can_edit_documents;
+      window.canCandidateEditDocs = canUploadDocs;
+
+      const updateDocsBtn = document.getElementById('updateDocsHeaderBtn');
+      if (updateDocsBtn) {
+        updateDocsBtn.classList.toggle('d-none', !canUploadDocs);
+      }
+
+      const correctionBanner = (p.can_edit_documents && p.doc_correction_reason) ? `
+        <div class="alert alert-info mb-3" style="font-size:13px;border-left:4px solid #2563EB;background:#EFF6FF;color:#1E293B;">
+          <strong><i class="bi bi-pencil-square me-1 text-primary"></i> Admin Requested Document Correction:</strong>
+          ${escapeHtml(p.doc_correction_reason)}
+        </div>
+      ` : '';
+
       const docsEl = document.getElementById('documentsList');
       if (!currentDocuments || currentDocuments.length === 0) {
-        docsEl.innerHTML = `
+        docsEl.innerHTML = correctionBanner + (canUploadDocs ? `
           <div class="text-center py-4">
             <i class="bi bi-file-earmark-arrow-up" style="font-size:2.2rem;color:var(--ink-40);"></i>
-            <p style="margin:8px 0 12px;font-size:13px;color:var(--ink-60);">No KYC or educational documents uploaded yet.</p>
+            <p style="margin:8px 0 12px;font-size:13px;color:var(--ink-60);">Please upload your Aadhaar Card &amp; PAN Card for Admin verification.</p>
             <button onclick="openEditModal(true)" class="btn btn-outline-primary btn-sm"><i class="bi bi-upload me-1"></i> Upload Documents</button>
           </div>
-        `;
+        ` : `
+          <div class="text-center py-4">
+            <i class="bi bi-shield-lock" style="font-size:2.2rem;color:var(--ink-40);"></i>
+            <p style="margin:8px 0 0;font-size:13px;color:var(--ink-60);">KYC document upload (Aadhaar &amp; PAN) is enabled only after you are <strong>Selected</strong> in an interview or when Admin grants edit permission.</p>
+          </div>
+        `);
       } else {
-        docsEl.innerHTML = `
+        docsEl.innerHTML = correctionBanner + `
           <div class="row g-2">
             ${currentDocuments.map(d => {
               let badgeHtml = '<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending Verification</span>';
@@ -404,11 +424,31 @@
           <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9333ea;margin-bottom:6px;"><i class="bi bi-calendar-event me-1"></i>Interview Scheduled</div>
           <div style="font-size:13px;">HR: <strong>${escapeHtml(a.interview.hr_name)}</strong> · Date: <strong>${escapeHtml(a.interview.date)}</strong> · Time: <strong>${escapeHtml(a.interview.time)}</strong></div>
         </div>` : ''}
-        ${a.deployment ? (a.deployment.is_active === false ? `
-        <div style="margin-top:0.75rem;padding:0.75rem;background:rgba(239,68,68,0.06);border-radius:12px;border:1px solid rgba(239,68,68,0.2);">
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#dc2626;margin-bottom:6px;"><i class="bi bi-exclamation-circle-fill me-1"></i>Previous Deployment Terminated</div>
-          <div style="font-size:13px;">Worker ID: <strong>${escapeHtml(a.deployment.worker_id_str)}</strong> · ${escapeHtml(a.deployment.company)} · ${escapeHtml(a.deployment.job_role)}${a.deployment.termination_reason ? ` · Reason: ${escapeHtml(a.deployment.termination_reason)}` : ''}</div>
-        </div>` : `
+        ${a.status === 'SELECTED' ? `
+        <div style="margin-top:0.75rem;padding:1rem;background:#EFF6FF;border-radius:12px;border:1px solid rgba(29,78,216,0.25);">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#2563EB;margin-bottom:6px;">
+            <i class="bi bi-award-fill me-1"></i>Congratulations! You are Selected — Submit KYC for Verification
+          </div>
+          <p style="font-size:13px;color:var(--ink-60);margin-bottom:0.75rem;">
+            Please upload your <strong>Aadhaar Card</strong> and <strong>PAN Card</strong> below. HR Admin will verify them before deploying you.
+          </p>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label style="font-size:12px;font-weight:600;">Aadhaar Card (PDF/JPG/PNG)</label>
+              <input type="file" id="kycAadhaar_${a.id}" class="pg-input" accept=".pdf,image/jpeg,image/png" style="padding:6px 10px;font-size:12px;">
+            </div>
+            <div class="col-md-4">
+              <label style="font-size:12px;font-weight:600;">PAN Card (PDF/JPG/PNG)</label>
+              <input type="file" id="kycPan_${a.id}" class="pg-input" accept=".pdf,image/jpeg,image/png" style="padding:6px 10px;font-size:12px;">
+            </div>
+            <div class="col-md-4">
+              <button onclick="uploadSelectedKyc(${a.id})" class="btn-primary w-100" style="padding:8px 12px;font-size:12px;justify-content:center;">
+                <i class="bi bi-cloud-upload me-1"></i> Submit Aadhaar &amp; PAN
+              </button>
+            </div>
+          </div>
+        </div>` : ''}
+        ${a.deployment ? `
         <div style="margin-top:0.75rem;padding:0.75rem;background:rgba(34,197,94,0.05);border-radius:12px;border:1px solid rgba(34,197,94,0.15);">
           <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#16a34a;margin-bottom:6px;"><i class="bi bi-check-circle-fill me-1"></i>Deployed as Worker</div>
           <div style="font-size:13px;">Worker ID: <strong>${escapeHtml(a.deployment.worker_id_str)}</strong> · ${escapeHtml(a.deployment.company)} · ${escapeHtml(a.deployment.job_role)}</div>
@@ -487,14 +527,25 @@
     setBadge('badge_12th', '12th Marksheet');
     setBadge('badge_grad', 'Graduation Certificate');
 
+    const docsSection = document.getElementById('modalDocsSection');
+    if (docsSection) {
+      const allowed = !!window.canCandidateEditDocs;
+      docsSection.style.display = allowed ? 'block' : 'none';
+      docsSection.querySelectorAll('input[type="file"]').forEach(inp => { inp.disabled = !allowed; });
+    }
+
     const alertEl = document.getElementById('editAlert');
     alertEl.className = 'alert d-none';
     alertEl.textContent = '';
 
-    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editProfileModal'));
+    const modalEl = document.getElementById('editProfileModal');
+    if (modalEl && modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
 
-    if (focusDocs) {
+    if (focusDocs && window.canCandidateEditDocs) {
       setTimeout(() => {
         const sec = document.getElementById('modalDocsSection');
         if (sec) sec.scrollIntoView({ behavior: 'smooth' });
@@ -577,6 +628,44 @@
       btn.innerHTML = '<i class="bi bi-check2-circle"></i> Save Changes';
     }
   });
+
+  async function uploadSelectedKyc(appId) {
+    const token = localStorage.getItem('token');
+    const aadhaarInput = document.getElementById(`kycAadhaar_${appId}`);
+    const panInput = document.getElementById(`kycPan_${appId}`);
+    if (!aadhaarInput?.files?.length && !panInput?.files?.length) {
+      alert('Please select at least Aadhaar Card or PAN Card file to upload.');
+      return;
+    }
+    try {
+      const uploads = [];
+      if (aadhaarInput?.files?.length) {
+        const fd = new FormData();
+        fd.append('document_type', 'Aadhaar Card');
+        fd.append('file', aadhaarInput.files[0]);
+        uploads.push(fetch(`/api/v1/documents/applications/${appId}/upload`, {
+          method: 'POST', headers: { 'Authorization': 'Bearer ' + token }, body: fd
+        }));
+      }
+      if (panInput?.files?.length) {
+        const fd = new FormData();
+        fd.append('document_type', 'PAN Card');
+        fd.append('file', panInput.files[0]);
+        uploads.push(fetch(`/api/v1/documents/applications/${appId}/upload`, {
+          method: 'POST', headers: { 'Authorization': 'Bearer ' + token }, body: fd
+        }));
+      }
+      const results = await Promise.all(uploads);
+      if (results.every(r => r.ok)) {
+        alert('KYC documents submitted successfully! HR Admin will verify them shortly.');
+        loadDashboard();
+      } else {
+        alert('One or more files failed to upload. Please ensure files are PDF/JPG/PNG under 10 MB.');
+      }
+    } catch (err) {
+      alert('Upload error: ' + err.message);
+    }
+  }
 
   function escapeHtml(str) {
     if (!str) return '';

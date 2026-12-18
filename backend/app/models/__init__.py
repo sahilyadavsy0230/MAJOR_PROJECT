@@ -8,3 +8,4 @@ from .supervisor import SupervisorProfile
 from .deployment import Deployment
 from .worker import WorkerProfile, Attendance, Payroll, Complaint
 from .inquiry import ContactInquiry
+from .audit_log import AdminAuditLog

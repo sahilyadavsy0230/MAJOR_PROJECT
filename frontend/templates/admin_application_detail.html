@@ -1,5 +1,26 @@
 {% extends "dashboard_base.html" %}
-{% block title %}Application Detail — Prashant Group{% endblock %}
+{% block title %}Application Detail — Prashant Group<!-- Document Correction (Edit) Modal -->
+<div id="docEditModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:2.5rem;max-width:480px;width:100%;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:1.5rem;">
+      <div>
+        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.6rem;color:#2563EB;">Request Document Correction</h4>
+        <p style="margin:4px 0 0;color:var(--ink-60);font-size:13px;">Email &amp; SMS will be sent with your reason, and document editing will be enabled for the candidate.</p>
+      </div>
+      <button onclick="document.getElementById('docEditModal').style.display='none'" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
+    </div>
+    <div class="mb-3">
+      <label class="pg-form-label">Correction Reason *</label>
+      <textarea id="docEditReasonInput" class="pg-input" rows="4" placeholder="e.g. Uploaded Aadhaar Card is blurry. Please upload a clear front and back photo of Aadhaar and PAN Card."></textarea>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button onclick="document.getElementById('docEditModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;">Cancel</button>
+      <button id="docEditSubmitBtn" onclick="submitDocEditRequest()" class="btn-primary" style="flex:1;justify-content:center;"><i class="bi bi-send-fill"></i> Send Email &amp; SMS</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
 
 {% block sidebar %}
   <div class="sidebar-label">Main</div>
@@ -15,6 +36,27 @@
   <a href="/dashboard/admin/supervisors" class="sidebar-link"><i class="bi bi-person-gear"></i> Supervisors</a>
   <a href="/dashboard/admin/complaints" class="sidebar-link"><i class="bi bi-chat-left-text"></i> Complaints</a>
   <a href="/dashboard/admin/inquiries" class="sidebar-link"><i class="bi bi-envelope-paper"></i> Inquiries</a>
+<!-- Document Correction (Edit) Modal -->
+<div id="docEditModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:2.5rem;max-width:480px;width:100%;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:1.5rem;">
+      <div>
+        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.6rem;color:#2563EB;">Request Document Correction</h4>
+        <p style="margin:4px 0 0;color:var(--ink-60);font-size:13px;">Email &amp; SMS will be sent with your reason, and document editing will be enabled for the candidate.</p>
+      </div>
+      <button onclick="document.getElementById('docEditModal').style.display='none'" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
+    </div>
+    <div class="mb-3">
+      <label class="pg-form-label">Correction Reason *</label>
+      <textarea id="docEditReasonInput" class="pg-input" rows="4" placeholder="e.g. Uploaded Aadhaar Card is blurry. Please upload a clear front and back photo of Aadhaar and PAN Card."></textarea>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button onclick="document.getElementById('docEditModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;">Cancel</button>
+      <button id="docEditSubmitBtn" onclick="submitDocEditRequest()" class="btn-primary" style="flex:1;justify-content:center;"><i class="bi bi-send-fill"></i> Send Email &amp; SMS</button>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block content %}
@@ -99,7 +141,7 @@
       <div class="content-card-body" id="interviewInfo"></div>
 
       <!-- POST-INTERVIEW RESULT PANEL — visible only when status is INTERVIEW -->
-      <div id="postInterviewResultPanel" class="d-none" style="border-top:2px dashed var(--coral);padding:1.25rem 1.75rem;background:linear-gradient(135deg,rgba(239,70,35,0.03),rgba(22,163,74,0.03));">
+      <div id="postInterviewResultPanel" class="d-none" style="border-top:2px dashed var(--coral);padding:1.25rem 1.75rem;background:linear-gradient(135deg,rgba(29,78,216,0.03),rgba(22,163,74,0.03));">
         <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-60);margin-bottom:12px;">
           <i class="bi bi-clipboard2-check me-1 text-coral"></i> Record Interview Result
         </div>
@@ -244,57 +286,23 @@
   </div>
 </div>
 
-<!-- SMS Dispatch Modal -->
-<div id="smsModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.65);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
-  <div style="background:#fff;border-radius:var(--radius-lg);padding:2rem;max-width:560px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
-    <div style="display:flex;justify-content:space-between;margin-bottom:1.25rem;">
-      <div style="display:flex;align-items:center;gap:0.75rem;">
-        <div style="width:46px;height:46px;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;box-shadow:0 4px 12px rgba(37,99,235,0.35);">
-          <i class="bi bi-chat-text-fill"></i>
-        </div>
-        <div>
-          <h4 style="margin:0;font-family:var(--font-serif);font-size:1.4rem;color:#1e293b;">Candidate SMS & Mobile Notification</h4>
-          <p id="smsModalSubtitle" style="margin:2px 0 0;color:var(--ink-60);font-size:13px;">Official Message Ready to Dispatch</p>
-        </div>
+<!-- Document Correction (Edit) Modal -->
+<div id="docEditModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:2.5rem;max-width:480px;width:100%;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:1.5rem;">
+      <div>
+        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.6rem;color:#2563EB;">Request Document Correction</h4>
+        <p style="margin:4px 0 0;color:var(--ink-60);font-size:13px;">Email &amp; SMS will be sent with your reason, and document editing will be enabled for the candidate.</p>
       </div>
-      <button onclick="document.getElementById('smsModal').style.display='none'" style="background:none;border:none;font-size:1.6rem;cursor:pointer;color:var(--ink-60);">&times;</button>
+      <button onclick="document.getElementById('docEditModal').style.display='none'" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
     </div>
-
-    <div class="pg-alert pg-alert-success mb-3" style="font-size:13px;">
-      <i class="bi bi-check-circle-fill me-1"></i> Letter PDF has been generated & logged! Choose your dispatch method below.
+    <div class="mb-3">
+      <label class="pg-form-label">Correction Reason *</label>
+      <textarea id="docEditReasonInput" class="pg-input" rows="4" placeholder="e.g. Uploaded Aadhaar Card is blurry. Please upload a clear front and back photo of Aadhaar and PAN Card."></textarea>
     </div>
-
-    <div style="background:var(--ink-05);border-radius:var(--radius-sm);padding:1rem;margin-bottom:1rem;border:1px solid rgba(0,0,0,0.06);">
-      <div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Candidate Mobile Number</div>
-      <div id="smsRecipientPhone" style="font-size:16px;font-weight:700;color:#1e293b;margin-bottom:10px;">+91 —</div>
-
-      <div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Notification Message Preview</div>
-      <div id="smsMessagePreview" style="font-size:12px;color:#334155;background:#fff;padding:0.75rem;border-radius:4px;border:1px solid #e2e8f0;max-height:130px;overflow-y:auto;white-space:pre-wrap;font-family:monospace;line-height:1.5;"></div>
-    </div>
-
-    <div id="smsGatewayAlert" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #ef4444;border-radius:4px;padding:8px 12px;font-size:12px;color:#991b1b;margin-bottom:1rem;line-height:1.4;">
-      <strong>⚠️ SMS Gateway Notice:</strong> <span id="smsGatewayAlertText"></span>
-    </div>
-
-    <!-- Desktop Notice -->
-    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:4px;padding:8px 12px;font-size:12px;color:#475569;margin-bottom:1rem;line-height:1.4;">
-      <strong>📱 SMS Delivery:</strong> On mobile phones, tapping <strong>Open in Phone SMS App</strong> opens the phone's Messaging app. On PC, use <strong>Copy Message Text</strong> or configure <code>TEXTBEE_API_KEY</code> in <code>.env</code> for automatic Android SIM cellular dispatch.
-    </div>
-
-    <div class="d-flex flex-column gap-2">
-      <!-- Direct Mobile SMS (sms: URI) -->
-      <a id="smsDirectBtn" href="#" class="btn-primary" style="justify-content:center;font-size:13px;text-decoration:none;padding:10px 14px;">
-        <i class="bi bi-chat-dots-fill"></i> Open in Phone SMS App (Mobile Devices)
-      </a>
-
-      <div class="d-flex gap-2 mt-1">
-        <button onclick="copySmsMessage()" id="smsCopyBtn" class="btn-secondary" style="flex:1;justify-content:center;font-size:13px;">
-          <i class="bi bi-clipboard"></i> Copy Message Text
-        </button>
-        <button onclick="document.getElementById('smsModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;font-size:13px;">
-          Close
-        </button>
-      </div>
+    <div class="d-flex gap-2 mt-3">
+      <button onclick="document.getElementById('docEditModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;">Cancel</button>
+      <button id="docEditSubmitBtn" onclick="submitDocEditRequest()" class="btn-primary" style="flex:1;justify-content:center;"><i class="bi bi-send-fill"></i> Send Email &amp; SMS</button>
     </div>
   </div>
 </div>
@@ -402,27 +410,41 @@ function renderDocuments(docs) {
     el.innerHTML = '<p style="color:var(--ink-60);font-size:14px;">No documents uploaded yet.</p>'; 
     return; 
   }
-  el.innerHTML = docs.map(d => `
-    <div class="doc-row" style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border:1px solid var(--ink-05);border-radius:var(--radius-sm);margin-bottom:8px;background:var(--ink-02);">
+  el.innerHTML = docs.map(d => {
+    const st = (d.status || 'PENDING').toUpperCase();
+    const badge = st === 'VERIFIED'
+      ? '<span class="badge bg-success ms-2">Verified</span>'
+      : (st === 'REJECTED'
+        ? '<span class="badge bg-danger ms-2">Rejected</span>'
+        : '<span class="badge bg-warning text-dark ms-2">Pending Verification</span>');
+    return `
+    <div class="doc-row" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;border:1px solid var(--ink-05);border-radius:var(--radius-sm);margin-bottom:8px;background:var(--ink-02);">
       <div class="doc-info" style="display:flex;align-items:center;gap:12px;">
         <div class="doc-icon" style="font-size:1.5rem;color:var(--coral);"><i class="bi bi-file-earmark-text"></i></div>
         <div>
-          <div style="font-weight:700;font-size:14px;color:var(--ink);">${d.type}</div>
+          <div style="font-weight:700;font-size:14px;color:var(--ink);">${d.type} ${badge}</div>
           <div style="font-size:12px;color:var(--ink-60);">${d.uploaded_at ? 'Uploaded: ' + d.uploaded_at.split('T')[0] : 'KYC / Profile Document'}</div>
         </div>
       </div>
-      <div class="doc-actions">
-        <button onclick="viewCandidateDoc(${d.id})" class="btn-secondary" style="padding:6px 14px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
-          <i class="bi bi-eye-fill text-coral"></i> View Document
+      <div class="doc-actions d-flex align-items-center gap-2 flex-wrap">
+        <button onclick="viewCandidateDoc(${d.id})" class="btn-secondary" style="padding:6px 12px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
+          <i class="bi bi-eye-fill text-coral"></i> View
         </button>
+        ${st !== 'VERIFIED' ? `
+        <button onclick="verifyDoc(${d.id}, 'VERIFIED')" class="btn-primary" style="padding:6px 12px;font-size:12px;background:#16a34a;box-shadow:none;display:inline-flex;align-items:center;gap:5px;">
+          <i class="bi bi-check-circle-fill"></i> Verify
+        </button>` : ''}
+        ${st !== 'REJECTED' ? `
+        <button onclick="verifyDoc(${d.id}, 'REJECTED')" class="btn-secondary" style="padding:6px 12px;font-size:12px;color:#dc2626;border-color:#dc2626;display:inline-flex;align-items:center;gap:5px;">
+          <i class="bi bi-x-circle-fill"></i> Reject
+        </button>` : ''}
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function viewCandidateDoc(docId) {
-  const token = localStorage.getItem('token');
-  window.open(`/api/v1/documents/view/${docId}?token=${token || ''}`, '_blank');
+  openProtectedFile(`/api/v1/documents/view/${docId}`);
 }
 
 function renderActions(status) {
@@ -447,8 +469,9 @@ function renderActions(status) {
     actions.push(`<button onclick="openRejectModal()" class="btn-secondary" style="color:#dc2626;border-color:#dc2626;"><i class="bi bi-x-circle"></i> Reject after Interview</button>`);
   }
   if (status === 'SELECTED') {
-    actions.push(`<button onclick="window.location='/dashboard/admin/deploy/${appId}'" class="btn-primary"><i class="bi bi-send-fill"></i> Deploy Candidate & Issue Offer Letter</button>`);
-    actions.push(`<button onclick="openSmsModal('offer')" class="btn-secondary" style="color:#2563eb;border-color:#2563eb;"><i class="bi bi-chat-text-fill"></i> Dispatch Offer Letter via SMS</button>`);
+    actions.push(`<button onclick="window.location='/dashboard/admin/deploy/${appId}'" class="btn-primary" style="background:#16a34a;box-shadow:none;"><i class="bi bi-check-circle-fill"></i> Accept &amp; Deploy Worker</button>`);
+    actions.push(`<button onclick="openDocEditModal()" class="btn-primary"><i class="bi bi-pencil-square"></i> Edit (Request Correct Documents)</button>`);
+    actions.push(`<button onclick="openRejectModal()" class="btn-secondary" style="color:#dc2626;border-color:#dc2626;"><i class="bi bi-x-circle"></i> Reject (Back to Candidate)</button>`);
     actions.push(`<button onclick="downloadPdf('/api/v1/deployment/applications/${appId}/offer-letter/pdf','Offer_Letter_App_${appId}.pdf')" class="btn-secondary"><i class="bi bi-file-earmark-pdf-fill text-coral"></i> Download Offer Letter (PDF)</button>`);
   }
   if (status === 'REJECTED') {
@@ -486,6 +509,29 @@ async function downloadCallLetter() {
     `/api/v1/admin/applications/${appId}/interview-letter/pdf`,
     `Interview_Call_Letter_App_${appId}.pdf`
   );
+}
+
+// ── Document Edit / Correction Request ─────────────────────────────────────
+function openDocEditModal() {
+  document.getElementById('docEditModal').style.display = 'flex';
+}
+
+async function submitDocEditRequest() {
+  const reason = document.getElementById('docEditReasonInput').value.trim();
+  if (!reason) { alert('Please enter a reason for requesting document correction.'); return; }
+  const btn = document.getElementById('docEditSubmitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Sending...';
+  const fd = new FormData();
+  fd.append('reason', reason);
+  const res = await apiPost(`/api/v1/admin/applications/${appId}/request-doc-edit`, fd);
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-send-fill"></i> Send Email & SMS';
+  if (res) {
+    document.getElementById('docEditModal').style.display = 'none';
+    alert('✅ Email & SMS sent to candidate asking for corrected documents. Document editing is now enabled for them.');
+    loadApplication();
+  }
 }
 
 // ── Rejection with reason ────────────────────────────────────────────────────
@@ -654,4 +700,25 @@ function copyWaMessage() {
 
 loadApplication();
 </script>
+<!-- Document Correction (Edit) Modal -->
+<div id="docEditModal" style="display:none;position:fixed;inset:0;background:rgba(45,59,66,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;">
+  <div style="background:#fff;border-radius:var(--radius-lg);padding:2.5rem;max-width:480px;width:100%;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:1.5rem;">
+      <div>
+        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.6rem;color:#2563EB;">Request Document Correction</h4>
+        <p style="margin:4px 0 0;color:var(--ink-60);font-size:13px;">Email &amp; SMS will be sent with your reason, and document editing will be enabled for the candidate.</p>
+      </div>
+      <button onclick="document.getElementById('docEditModal').style.display='none'" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
+    </div>
+    <div class="mb-3">
+      <label class="pg-form-label">Correction Reason *</label>
+      <textarea id="docEditReasonInput" class="pg-input" rows="4" placeholder="e.g. Uploaded Aadhaar Card is blurry. Please upload a clear front and back photo of Aadhaar and PAN Card."></textarea>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button onclick="document.getElementById('docEditModal').style.display='none'" class="btn-secondary" style="flex:1;justify-content:center;">Cancel</button>
+      <button id="docEditSubmitBtn" onclick="submitDocEditRequest()" class="btn-primary" style="flex:1;justify-content:center;"><i class="bi bi-send-fill"></i> Send Email &amp; SMS</button>
+    </div>
+  </div>
+</div>
+
 {% endblock %}

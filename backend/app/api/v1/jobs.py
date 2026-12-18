@@ -72,15 +72,18 @@ def apply_for_job(
     if not cp:
         raise HTTPException(status_code=400, detail="Complete your candidate profile first")
 
-    # Check duplicate active application (allow re-applying if previous deployment was terminated or rejected)
+    # One-active-application rule: candidate can apply to only ONE job at a time.
+    # They may apply to another role only if previous applications were REJECTED or terminated.
     existing_apps = db.query(JobApplication).filter(
-        JobApplication.candidate_id == cp.id,
-        JobApplication.job_id == job_id
+        JobApplication.candidate_id == cp.id
     ).all()
     for ex in existing_apps:
         is_terminated_dep = bool(ex.deployment and not ex.deployment.is_active)
         if ex.status != ApplicationStatus.REJECTED and not is_terminated_dep:
-            raise HTTPException(status_code=400, detail="You have already applied for this job")
+            raise HTTPException(
+                status_code=400,
+                detail=f"You already have an active application for '{ex.job.title}' (Status: {ex.status.value}). You can apply for another role only if your current application is rejected."
+            )
 
     app = JobApplication(candidate_id=cp.id, job_id=job_id, status=ApplicationStatus.APPLIED)
     db.add(app)

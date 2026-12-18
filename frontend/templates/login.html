@@ -8,9 +8,9 @@
       <div class="col-lg-5 col-md-7">
         
         <div class="text-center mb-4 fade-up">
-          <div class="logo-mark mx-auto mb-3" style="width: 44px; height: 44px; font-size: 26px; border-radius: 10px;">P</div>
-          <h1 style="font-size: clamp(2.2rem, 4vw, 3rem); margin-bottom: 0.5rem;"><span data-i18n="login_welcome_back">Welcome Back</span></h1>
-          <p style="color: var(--ink-60); font-size: 15px;" data-i18n="login_subtitle">Sign in with your mobile number or email to access your portal.</p>
+          <img src="/static/img/prashant_logo.jpg" alt="Prashant Group" class=" mx-auto mb-3" style="height:40px;width:40px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;">
+          <h1 style="font-size: clamp(2.2rem, 4vw, 3rem); margin-bottom: 0.5rem;">Welcome <em>Back</em></h1>
+          <p style="color: var(--ink-60); font-size: 15px;">Sign in to access your dashboard and manage applications.</p>
         </div>
 
         <div class="content-card fade-up fade-up-d1" style="padding: 2.5rem; border-radius: var(--radius-lg);">
@@ -42,6 +42,22 @@
             </button>
           </form>
 
+          <form id="adminOtpForm" class="d-none">
+            <div class="mb-3">
+              <label class="pg-form-label">Admin Email OTP Verification *</label>
+              <p style="font-size: 13px; color: var(--ink-60); margin-bottom: 10px;">
+                Enter the 6-digit OTP sent to <strong id="otpTargetEmail"></strong>.
+              </p>
+              <input type="text" id="adminOtpInput" class="pg-input text-center" maxlength="6" pattern="[0-9]{6}" placeholder="000000" style="font-size: 22px; letter-spacing: 8px; font-weight: 700;" required>
+            </div>
+            <button type="submit" id="verifyOtpBtn" class="btn-primary w-100" style="width: 100%; justify-content: center; padding: 14px;">
+              <i class="bi bi-shield-check"></i> Verify OTP &amp; Sign In
+            </button>
+            <button type="button" onclick="resetLoginView()" class="btn-secondary w-100 mt-2" style="width: 100%; justify-content: center;">
+              Back to Login
+            </button>
+          </form>
+
           <div class="text-center mt-4 pt-3" style="border-top: 1px solid var(--ink-05);">
             <p style="font-size: 14px; color: var(--ink-60); margin-bottom: 0.5rem;">
               <span data-i18n="login_new_candidate">New candidate?</span> <a href="/register" style="color: var(--coral); font-weight: 700;" data-i18n="login_create_acc">Create Candidate Account</a>
@@ -49,17 +65,6 @@
             <p style="font-size: 13px; color: var(--ink-60); margin: 0;">
               <span data-i18n="login_supervisor_reg">Supervisor Registration?</span> <a href="/register/supervisor" style="color: var(--ink); font-weight: 600;">Click Here</a>
             </p>
-          </div>
-
-          <!-- Quick Demo helpers -->
-          <div class="mt-4 p-3 text-center" style="background: var(--peach); border-radius: var(--radius-sm); border: 1px solid rgba(239,70,35,0.15);">
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--coral); margin-bottom: 4px;">Quick Demo Sign In</div>
-            <div style="font-size: 12px; color: var(--ink); margin-bottom:3px;">
-              <strong>Admin:</strong> admin@prashantgroupindia.in &nbsp;|&nbsp; pass: <strong>admin123</strong>
-            </div>
-            <div style="font-size: 12px; color: var(--ink);">
-              <strong>Worker (Mobile):</strong> 9876543210 &nbsp;|&nbsp; pass: <strong>worker123</strong>
-            </div>
           </div>
 
         </div>
@@ -102,26 +107,16 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     }
 
     if (response.ok) {
-      localStorage.setItem('token', resData.access_token);
-      alertEl.className = 'pg-alert pg-alert-success';
-      alertEl.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Authentication successful! Redirecting...';
-      alertEl.classList.remove('d-none');
-
-      if (resData.role === 'SUPERVISOR' && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(() => {}, () => {});
+      if (resData.mfa_required) {
+        document.getElementById('loginForm').classList.add('d-none');
+        document.getElementById('adminOtpForm').classList.remove('d-none');
+        document.getElementById('otpTargetEmail').textContent = resData.email || email;
+        alertEl.className = 'pg-alert pg-alert-info';
+        alertEl.innerHTML = '<i class="bi bi-envelope-check-fill me-2"></i> ' + (resData.message || '6-digit OTP sent to your admin email.');
+        alertEl.classList.remove('d-none');
+        return;
       }
-
-      setTimeout(() => {
-        if (resData.role === 'ADMIN') {
-          window.location.href = '/dashboard/admin';
-        } else if (resData.role === 'WORKER') {
-          window.location.href = '/dashboard/worker';
-        } else if (resData.role === 'SUPERVISOR') {
-          window.location.href = '/dashboard/supervisor';
-        } else {
-          window.location.href = '/dashboard/candidate';
-        }
-      }, 500);
+      completeLoginSuccess(resData, alertEl);
     } else {
       alertEl.className = 'pg-alert pg-alert-error';
       alertEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i> ' + (resData.detail || 'Login failed. Please verify your credentials.');
@@ -135,6 +130,74 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> Sign In to Portal';
+  }
+});
+
+function resetLoginView() {
+  document.getElementById('adminOtpForm').classList.add('d-none');
+  document.getElementById('loginForm').classList.remove('d-none');
+  document.getElementById('adminOtpInput').value = '';
+  document.getElementById('loginAlert').className = 'pg-alert d-none';
+}
+
+function completeLoginSuccess(resData, alertEl) {
+  localStorage.setItem('token', resData.access_token);
+  alertEl.className = 'pg-alert pg-alert-success';
+  alertEl.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Authentication successful! Redirecting...';
+  alertEl.classList.remove('d-none');
+
+  if (resData.role === 'SUPERVISOR' && navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(() => {}, () => {});
+  }
+
+  setTimeout(() => {
+    if (resData.role === 'ADMIN') {
+      window.location.href = '/dashboard/admin';
+    } else if (resData.role === 'WORKER') {
+      window.location.href = '/dashboard/worker';
+    } else if (resData.role === 'SUPERVISOR') {
+      window.location.href = '/dashboard/supervisor';
+    } else {
+      window.location.href = '/dashboard/candidate';
+    }
+  }, 500);
+}
+
+document.getElementById('adminOtpForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const alertEl = document.getElementById('loginAlert');
+  const btn = document.getElementById('verifyOtpBtn');
+  const email = document.getElementById('otpTargetEmail').textContent.trim();
+  const otp = document.getElementById('adminOtpInput').value.trim();
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Verifying OTP...';
+  alertEl.className = 'pg-alert d-none';
+
+  try {
+    const fd = new URLSearchParams();
+    fd.append('email', email);
+    fd.append('otp', otp);
+    const res = await fetch('/api/v1/auth/verify-admin-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: fd.toString()
+    });
+    const data = await res.json();
+    if (res.ok) {
+      completeLoginSuccess(data, alertEl);
+    } else {
+      alertEl.className = 'pg-alert pg-alert-error';
+      alertEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i> ' + (data.detail || 'Invalid OTP.');
+      alertEl.classList.remove('d-none');
+    }
+  } catch (err) {
+    alertEl.className = 'pg-alert pg-alert-error';
+    alertEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i> Network error: ' + err.message;
+    alertEl.classList.remove('d-none');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-shield-check"></i> Verify OTP &amp; Sign In';
   }
 });
 </script>

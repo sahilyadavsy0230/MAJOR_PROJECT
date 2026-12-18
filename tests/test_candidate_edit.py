@@ -10,7 +10,7 @@ def test_candidate_profile_edit(client, db_session):
     assert candidate_user is not None
     assert candidate_user.candidate_profile is not None
 
-    token = create_access_token(data={"sub": candidate_user.email, "role": UserRole.CANDIDATE.value})
+    token = create_access_token(data={"sub": candidate_user.email, "role": UserRole.CANDIDATE.value, "tv": getattr(candidate_user, "token_version", 1) or 1})
     headers = {"Authorization": f"Bearer {token}"}
 
     # 1. Test get_me returns profile details and documents list

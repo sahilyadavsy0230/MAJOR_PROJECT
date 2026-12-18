@@ -25,9 +25,17 @@
       Company-wise view of all deployed employees. Click a company to expand and see employee ID cards.
     </p>
   </div>
-  <div class="d-flex gap-2">
-    <input type="text" id="searchInput" class="pg-input" placeholder="Search name, ID, company..."
-      style="width:280px;padding:8px 14px;font-size:13px;" oninput="filterWorkers()">
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <input type="text" id="searchInput" class="pg-input" placeholder="Search name, ID, company..." style="width:240px;padding:8px 14px;font-size:13px;" oninput="filterWorkers()">
+    <select id="workerExportPeriod" class="pg-input" style="width:130px;padding:8px 10px;font-size:13px;">
+      <option value="overall">Overall</option>
+      <option value="daily">Daily</option>
+      <option value="weekly">Weekly</option>
+      <option value="monthly">Monthly</option>
+    </select>
+    <button onclick="downloadWorkersExcel()" class="btn-primary" style="padding:8px 14px;font-size:13px;">
+      <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel
+    </button>
   </div>
 </div>
 
@@ -53,8 +61,7 @@
         <p id="workerAttendanceMeta" style="margin:4px 0 0;font-size:13px;color:var(--ink-60);">Loading...</p>
       </div>
       <div class="d-flex align-items-center gap-2">
-        <button onclick="downloadWorkerAttPdf()" class="btn-primary"
-          style="padding:6px 14px;font-size:12px;background:#EF4623;border-color:#EF4623;display:inline-flex;align-items:center;gap:6px;">
+        <button onclick="downloadWorkerAttPdf()" class="btn-primary" style="padding:6px 14px;font-size:12px;background:#2563EB;border-color:#2563EB;display:inline-flex;align-items:center;gap:6px;">
           <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF Statement
         </button>
         <button onclick="downloadWorkerAttCsv()" class="btn-secondary"
@@ -68,34 +75,10 @@
 
     <!-- Attendance Summary Cards -->
     <div class="row g-2 mb-3">
-      <div class="col-3">
-        <div
-          style="background:var(--ink-02);border:1px solid var(--ink-05);border-radius:var(--radius-sm);padding:8px;text-align:center;">
-          <div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;">Total Days</div>
-          <div id="attStatTotal" style="font-size:18px;font-weight:700;">0</div>
-        </div>
-      </div>
-      <div class="col-3">
-        <div
-          style="background:#EBF8F2;border:1px solid rgba(22,163,74,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;">
-          <div style="font-size:11px;font-weight:700;color:#16A34A;text-transform:uppercase;">Present</div>
-          <div id="attStatPresent" style="font-size:18px;font-weight:700;color:#16A34A;">0</div>
-        </div>
-      </div>
-      <div class="col-3">
-        <div
-          style="background:#FDF1EE;border:1px solid rgba(220,38,38,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;">
-          <div style="font-size:11px;font-weight:700;color:#DC2626;text-transform:uppercase;">Absent</div>
-          <div id="attStatAbsent" style="font-size:18px;font-weight:700;color:#DC2626;">0</div>
-        </div>
-      </div>
-      <div class="col-3">
-        <div
-          style="background:#FEF3C7;border:1px solid rgba(217,119,6,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;">
-          <div style="font-size:11px;font-weight:700;color:#D97706;text-transform:uppercase;">Half / Leave</div>
-          <div id="attStatHalf" style="font-size:18px;font-weight:700;color:#D97706;">0</div>
-        </div>
-      </div>
+      <div class="col-3"><div style="background:var(--ink-02);border:1px solid var(--ink-05);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--ink-60);text-transform:uppercase;">Total Days</div><div id="attStatTotal" style="font-size:18px;font-weight:700;">0</div></div></div>
+      <div class="col-3"><div style="background:#EBF8F2;border:1px solid rgba(22,163,74,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#16A34A;text-transform:uppercase;">Present</div><div id="attStatPresent" style="font-size:18px;font-weight:700;color:#16A34A;">0</div></div></div>
+      <div class="col-3"><div style="background:#EFF6FF;border:1px solid rgba(220,38,38,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#DC2626;text-transform:uppercase;">Absent</div><div id="attStatAbsent" style="font-size:18px;font-weight:700;color:#DC2626;">0</div></div></div>
+      <div class="col-3"><div style="background:#EFF6FF;border:1px solid rgba(37,99,235,0.2);border-radius:var(--radius-sm);padding:8px;text-align:center;"><div style="font-size:11px;font-weight:700;color:#2563EB;text-transform:uppercase;">Half / Leave</div><div id="attStatHalf" style="font-size:18px;font-weight:700;color:#2563EB;">0</div></div></div>
     </div>
 
     <!-- View Switcher Tabs -->
@@ -547,7 +530,8 @@
     let actions = w.is_active ? `
     <button class="wca-btn" onclick="openWorkerAttendance(${w.id})"><i class="bi bi-clipboard2-check me-1"></i>Attendance</button>
     <button class="wca-btn" onclick="openPayroll(${w.id})"><i class="bi bi-cash-coin me-1"></i>Payroll</button>
-    <button class="wca-btn danger" onclick="openWorkerTerminateModal(${w.id},'${escapeHtml(w.full_name)}','${escapeHtml(w.worker_id_str || '')}','${escapeHtml(w.company)}')"><i class="bi bi-person-x me-1"></i>Terminate</button>
+    <button class="wca-btn" style="color:#2563EB;" onclick="openShiftJobModal(${w.id},'${escapeHtml(w.full_name)}','${escapeHtml(w.company)}','${escapeHtml(w.job_role)}','${escapeHtml(w.shift)}','${escapeHtml(w.area||'')}')"><i class="bi bi-arrow-left-right me-1"></i>Shift Job</button>
+    <button class="wca-btn danger" onclick="openWorkerTerminateModal(${w.id},'${escapeHtml(w.full_name)}','${escapeHtml(w.worker_id_str||'')}','${escapeHtml(w.company)}')"><i class="bi bi-person-x me-1"></i>Terminate</button>
   ` : `
     <button class="wca-btn" onclick="openWorkerAttendance(${w.id})"><i class="bi bi-clipboard2-check me-1"></i>Attendance</button>
     <button class="wca-btn danger" onclick="downloadWorkerTerminationPdf(${w.id})"><i class="bi bi-file-earmark-pdf me-1"></i>PDF Letter</button>
@@ -573,106 +557,104 @@
       </div>
       <div class="worker-card-actions">${actions}</div>
     </div>`;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function filterWorkers() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  if (!q) { renderCompanyGroups(allWorkers); return; }
+  const filtered = allWorkers.filter(w =>
+    (w.full_name||'').toLowerCase().includes(q) ||
+    (w.worker_id_str||'').toLowerCase().includes(q) ||
+    (w.company||'').toLowerCase().includes(q) ||
+    (w.job_role||'').toLowerCase().includes(q) ||
+    (w.phone||'').includes(q)
+  );
+  renderCompanyGroups(filtered);
+  setTimeout(() => {
+    document.querySelectorAll('.company-workers-body').forEach(b => b.classList.add('open'));
+    document.querySelectorAll('.company-header').forEach(h => h.classList.add('open'));
+  }, 50);
+}
+
+let currentAttendanceWorkerId = null;
+
+function switchAttModalTab(tab) {
+  const panelAtt = document.getElementById('panelAttLog');
+  const panelPay = document.getElementById('panelPayLog');
+  const btnAtt = document.getElementById('btnTabAtt');
+  const btnPay = document.getElementById('btnTabPay');
+
+  if (tab === 'att') {
+    panelAtt.style.display = 'block';
+    panelPay.style.display = 'none';
+    btnAtt.style.color = 'var(--coral)';
+    btnAtt.style.borderBottom = '2px solid var(--coral)';
+    btnPay.style.color = 'var(--ink-60)';
+    btnPay.style.borderBottom = '2px solid transparent';
+  } else {
+    panelAtt.style.display = 'none';
+    panelPay.style.display = 'block';
+    btnPay.style.color = 'var(--coral)';
+    btnPay.style.borderBottom = '2px solid var(--coral)';
+    btnAtt.style.color = 'var(--ink-60)';
+    btnAtt.style.borderBottom = '2px solid transparent';
+  }
+}
+
+function downloadWorkerAttPdf() {
+  if (!currentAttendanceWorkerId) return;
+  openProtectedFile(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/pdf`, `Worker_Attendance_${currentAttendanceWorkerId}.pdf`);
+}
+
+function downloadWorkerAttCsv() {
+  if (!currentAttendanceWorkerId) return;
+  openProtectedFile(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/csv`, `Worker_Attendance_${currentAttendanceWorkerId}.csv`);
+}
+
+async function openWorkerAttendance(workerId) {
+  currentAttendanceWorkerId = workerId;
+  switchAttModalTab('att');
+  const modal = document.getElementById('workerAttendanceModal');
+  modal.style.display = 'flex';
+  document.getElementById('workerAttendanceMeta').innerHTML = 'Loading worker statement...';
+  document.getElementById('workerAttendanceTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Fetching records...</td></tr>';
+  document.getElementById('workerPayrollTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Fetching payroll records...</td></tr>';
+
+  const res = await apiGet(`/api/v1/admin/workers/${workerId}/attendance`);
+  if (!res) return;
+  const w = res.worker;
+  document.getElementById('workerAttendanceMeta').innerHTML = `Worker: <strong>${escapeHtml(w.full_name)}</strong> &nbsp;|&nbsp; ID: <code>${escapeHtml(w.worker_id_str)}</code> &nbsp;|&nbsp; Client: <strong>${escapeHtml(w.company)}</strong> &nbsp;|&nbsp; Role: <strong>${escapeHtml(w.job_role)}</strong>`;
+  document.getElementById('attStatTotal').textContent = res.total_days;
+  document.getElementById('attStatPresent').textContent = res.summary.PRESENT||0;
+  document.getElementById('attStatAbsent').textContent = res.summary.ABSENT||0;
+  document.getElementById('attStatHalf').textContent = (res.summary.HALF_DAY||0)+(res.summary.LEAVE||0);
+
+  // Render Attendance Table
+  const tbody = document.getElementById('workerAttendanceTableBody');
+  if (!res.records.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No attendance logs recorded yet.</td></tr>';
+  } else {
+    tbody.innerHTML = res.records.map(r => {
+      const sc = {'PRESENT':'background:#EBF8F2;color:#16A34A;','ABSENT':'background:#EFF6FF;color:#DC2626;','HALF_DAY':'background:#EFF6FF;color:#2563EB;','LEAVE':'background:#F3F4F6;color:#6B7280;'}[r.status]||'';
+      const gpsHtml = (r.latitude&&r.longitude) ? `<a href="https://www.google.com/maps?q=${r.latitude},${r.longitude}" target="_blank" style="color:var(--coral);font-weight:600;text-decoration:none;font-size:12px;"><i class="bi bi-geo-alt-fill"></i> ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</a>${r.location_address?`<div style="font-size:11px;color:var(--ink-60);">${escapeHtml(r.location_address)}</div>`:''}` : '<span style="color:var(--ink-40);font-size:12px;">No GPS</span>';
+      return `<tr><td style="font-weight:600;">${r.date}</td><td><span class="status-pill" style="${sc}">${r.status}</span></td><td style="font-size:13px;">${r.check_in?r.check_in.substring(0,5):'—'}</td><td style="font-size:13px;">${r.check_out?r.check_out.substring(0,5):'—'}</td><td>${gpsHtml}</td></tr>`;
+    }).join('');
   }
 
-  function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  }
-
-  function filterWorkers() {
-    const q = document.getElementById('searchInput').value.toLowerCase();
-    if (!q) { renderCompanyGroups(allWorkers); return; }
-    const filtered = allWorkers.filter(w =>
-      (w.full_name || '').toLowerCase().includes(q) ||
-      (w.worker_id_str || '').toLowerCase().includes(q) ||
-      (w.company || '').toLowerCase().includes(q) ||
-      (w.job_role || '').toLowerCase().includes(q) ||
-      (w.phone || '').includes(q)
-    );
-    renderCompanyGroups(filtered);
-    setTimeout(() => {
-      document.querySelectorAll('.company-workers-body').forEach(b => b.classList.add('open'));
-      document.querySelectorAll('.company-header').forEach(h => h.classList.add('open'));
-    }, 50);
-  }
-
-  let currentAttendanceWorkerId = null;
-
-  function switchAttModalTab(tab) {
-    const panelAtt = document.getElementById('panelAttLog');
-    const panelPay = document.getElementById('panelPayLog');
-    const btnAtt = document.getElementById('btnTabAtt');
-    const btnPay = document.getElementById('btnTabPay');
-
-    if (tab === 'att') {
-      panelAtt.style.display = 'block';
-      panelPay.style.display = 'none';
-      btnAtt.style.color = 'var(--coral)';
-      btnAtt.style.borderBottom = '2px solid var(--coral)';
-      btnPay.style.color = 'var(--ink-60)';
-      btnPay.style.borderBottom = '2px solid transparent';
-    } else {
-      panelAtt.style.display = 'none';
-      panelPay.style.display = 'block';
-      btnPay.style.color = 'var(--coral)';
-      btnPay.style.borderBottom = '2px solid var(--coral)';
-      btnAtt.style.color = 'var(--ink-60)';
-      btnAtt.style.borderBottom = '2px solid transparent';
-    }
-  }
-
-  function downloadWorkerAttPdf() {
-    if (!currentAttendanceWorkerId) return;
-    const token = localStorage.getItem('token') || '';
-    window.open(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/pdf?token=${token}`, '_blank');
-  }
-
-  function downloadWorkerAttCsv() {
-    if (!currentAttendanceWorkerId) return;
-    const token = localStorage.getItem('token') || '';
-    window.open(`/api/v1/admin/workers/${currentAttendanceWorkerId}/attendance-report/csv?token=${token}`, '_blank');
-  }
-
-  async function openWorkerAttendance(workerId) {
-    currentAttendanceWorkerId = workerId;
-    switchAttModalTab('att');
-    const modal = document.getElementById('workerAttendanceModal');
-    modal.style.display = 'flex';
-    document.getElementById('workerAttendanceMeta').innerHTML = 'Loading worker statement...';
-    document.getElementById('workerAttendanceTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Fetching records...</td></tr>';
-    document.getElementById('workerPayrollTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">Fetching payroll records...</td></tr>';
-
-    const res = await apiGet(`/api/v1/admin/workers/${workerId}/attendance`);
-    if (!res) return;
-    const w = res.worker;
-    document.getElementById('workerAttendanceMeta').innerHTML = `Worker: <strong>${escapeHtml(w.full_name)}</strong> &nbsp;|&nbsp; ID: <code>${escapeHtml(w.worker_id_str)}</code> &nbsp;|&nbsp; Client: <strong>${escapeHtml(w.company)}</strong> &nbsp;|&nbsp; Role: <strong>${escapeHtml(w.job_role)}</strong>`;
-    document.getElementById('attStatTotal').textContent = res.total_days;
-    document.getElementById('attStatPresent').textContent = res.summary.PRESENT || 0;
-    document.getElementById('attStatAbsent').textContent = res.summary.ABSENT || 0;
-    document.getElementById('attStatHalf').textContent = (res.summary.HALF_DAY || 0) + (res.summary.LEAVE || 0);
-
-    // Render Attendance Table
-    const tbody = document.getElementById('workerAttendanceTableBody');
-    if (!res.records.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No attendance logs recorded yet.</td></tr>';
-    } else {
-      tbody.innerHTML = res.records.map(r => {
-        const sc = { 'PRESENT': 'background:#EBF8F2;color:#16A34A;', 'ABSENT': 'background:#FDF1EE;color:#DC2626;', 'HALF_DAY': 'background:#FEF3C7;color:#D97706;', 'LEAVE': 'background:#F3F4F6;color:#6B7280;' }[r.status] || '';
-        const gpsHtml = (r.latitude && r.longitude) ? `<a href="https://www.google.com/maps?q=${r.latitude},${r.longitude}" target="_blank" style="color:var(--coral);font-weight:600;text-decoration:none;font-size:12px;"><i class="bi bi-geo-alt-fill"></i> ${parseFloat(r.latitude).toFixed(4)}, ${parseFloat(r.longitude).toFixed(4)}</a>${r.location_address ? `<div style="font-size:11px;color:var(--ink-60);">${escapeHtml(r.location_address)}</div>` : ''}` : '<span style="color:var(--ink-40);font-size:12px;">No GPS</span>';
-        return `<tr><td style="font-weight:600;">${r.date}</td><td><span class="status-pill" style="${sc}">${r.status}</span></td><td style="font-size:13px;">${r.check_in ? r.check_in.substring(0, 5) : '—'}</td><td style="font-size:13px;">${r.check_out ? r.check_out.substring(0, 5) : '—'}</td><td>${gpsHtml}</td></tr>`;
-      }).join('');
-    }
-
-    // Render Payroll Table
-    const payTbody = document.getElementById('workerPayrollTableBody');
-    if (!res.payrolls || !res.payrolls.length) {
-      payTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No processed payroll disbursements found.</td></tr>';
-    } else {
-      payTbody.innerHTML = res.payrolls.map(p => {
-        const isPaid = (p.status || 'PAID').toUpperCase() === 'PAID';
-        const stPill = isPaid ? '<span class="status-pill" style="background:#EBF8F2;color:#16A34A;"><i class="bi bi-check-circle me-1"></i>PAID</span>' : '<span class="status-pill" style="background:#FEF3C7;color:#D97706;"><i class="bi bi-clock me-1"></i>PENDING</span>';
-        return `<tr>
+  // Render Payroll Table
+  const payTbody = document.getElementById('workerPayrollTableBody');
+  if (!res.payrolls || !res.payrolls.length) {
+    payTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--ink-60);">No processed payroll disbursements found.</td></tr>';
+  } else {
+    payTbody.innerHTML = res.payrolls.map(p => {
+      const isPaid = (p.status||'PAID').toUpperCase() === 'PAID';
+      const stPill = isPaid ? '<span class="status-pill" style="background:#EBF8F2;color:#16A34A;"><i class="bi bi-check-circle me-1"></i>PAID</span>' : '<span class="status-pill" style="background:#EFF6FF;color:#2563EB;"><i class="bi bi-clock me-1"></i>PENDING</span>';
+      return `<tr>
         <td style="font-weight:600;">${escapeHtml(p.month)} ${p.year}</td>
         <td>₹${p.basic_salary.toLocaleString()}</td>
         <td>₹${p.deductions.toLocaleString()}</td>
@@ -720,10 +702,86 @@
     if (res) { document.getElementById('workerTerminateModal').style.display = 'none'; alert('âœ… ' + res.message); loadWorkers(); }
   });
 
-  function downloadWorkerTerminationPdf(workerId) {
-    const token = localStorage.getItem('token');
-    window.open(`/api/v1/admin/workers/${workerId}/termination-letter/pdf?token=${token || ''}`, '_blank');
+function downloadWorkerTerminationPdf(workerId) {
+  openProtectedFile(`/api/v1/admin/workers/${workerId}/termination-letter/pdf`, `Worker_Termination_${workerId}.pdf`);
+}
+
+function downloadWorkersExcel() {
+  const period = document.getElementById('workerExportPeriod').value || 'overall';
+  const token = localStorage.getItem('token');
+  fetch(`/api/v1/admin/workers/export?period=${period}`, {
+    headers: { 'Authorization': 'Bearer ' + token }
+  }).then(r => r.blob()).then(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Prashant_Group_Workers_${period}.xlsx`;
+    a.click();
+  });
+}
+
+async function openShiftJobModal(wid, name, company, role, shift, area) {
+  let modal = document.getElementById('shiftJobModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'shiftJobModal';
+    modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:1rem;';
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:16px;padding:2rem;max-width:500px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h4 style="margin:0;font-family:var(--font-serif);"><i class="bi bi-arrow-left-right text-coral me-2"></i>Shift Worker to New Job</h4>
+          <button onclick="document.getElementById('shiftJobModal').style.display='none'" style="background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
+        </div>
+        <p id="shiftWorkerSubtitle" style="font-size:13px;color:var(--ink-60);margin-bottom:1rem;"></p>
+        <form id="shiftJobForm">
+          <input type="hidden" name="worker_id" id="shiftWorkerId">
+          <div class="mb-2"><label class="pg-form-label">Select Target Company *</label><select name="company" id="shiftCompany" class="pg-input" required></select></div>
+          <div class="mb-2"><label class="pg-form-label">New Job Role *</label><input type="text" name="job_role" id="shiftRole" class="pg-input" required></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="pg-form-label">Shift</label><select name="shift" id="shiftShift" class="pg-input"><option value="Day">Day</option><option value="Night">Night</option><option value="Rotational">Rotational</option></select></div>
+            <div class="col-6"><label class="pg-form-label">Area / Site</label><input type="text" name="area" id="shiftArea" class="pg-input"></div>
+          </div>
+          <div class="mb-3"><label class="pg-form-label">Effective / Joining Date</label><input type="date" name="joining_date" id="shiftDate" class="pg-input"></div>
+          <button type="submit" class="btn-primary w-100" style="justify-content:center;">Confirm Shift &amp; Notify (Email + SMS)</button>
+        </form>
+      </div>`;
+    document.body.appendChild(modal);
+    document.getElementById('shiftJobForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const id = fd.get('worker_id'); fd.delete('worker_id');
+      const res = await apiPost(`/api/v1/admin/workers/${id}/shift-job`, fd);
+      if (res) {
+        modal.style.display = 'none';
+        alert(res.message);
+        loadWorkers();
+      }
+    });
   }
+
+  // Populate dropdown with all existing companies from jobs & deployed workers
+  const companySet = new Set();
+  if (company) companySet.add(company);
+  (allWorkers || []).forEach(w => { if (w.company) companySet.add(w.company); });
+  try {
+    const jobsRes = await fetch('/api/v1/jobs/');
+    if (jobsRes.ok) {
+      const jobsList = await jobsRes.json();
+      jobsList.forEach(j => { if (j.company) companySet.add(j.company); });
+    }
+  } catch (e) {}
+
+  const sel = document.getElementById('shiftCompany');
+  sel.innerHTML = Array.from(companySet).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  sel.value = company;
+
+  document.getElementById('shiftWorkerId').value = wid;
+  document.getElementById('shiftWorkerSubtitle').textContent = `Worker: ${name} (Currently: ${role} at ${company})`;
+  document.getElementById('shiftRole').value = role;
+  document.getElementById('shiftShift').value = shift || 'Day';
+  document.getElementById('shiftArea').value = area || '';
+  document.getElementById('shiftDate').value = new Date().toISOString().split('T')[0];
+  modal.style.display = 'flex';
+}
 
   loadWorkers();
 </script>

@@ -12,11 +12,7 @@ from backend.app.models.worker import WorkerProfile
 from backend.app.security.auth import get_current_active_user
 from backend.app.services.email_service import send_selection_email
 from backend.app.services.pdf_service import generate_offer_letter
-from backend.app.services.sms_service import (
-    format_offer_sms,
-    dispatch_sms,
-    build_sms_url
-)
+from backend.app.services.audit_service import record_admin_audit
 
 router = APIRouter()
 
@@ -56,6 +52,20 @@ def deploy_candidate(
         raise HTTPException(status_code=400, detail="Candidate must be in SELECTED state before deployment")
     if app.deployment:
         raise HTTPException(status_code=400, detail="Candidate is already deployed")
+
+    # Enforce Aadhaar Card & PAN Card upload + Admin verification before deployment
+    from backend.app.models.document import Document, DocumentStatus
+    docs = db.query(Document).filter(
+        (Document.application_id == app.id) | (Document.uploaded_by_user_id == app.candidate.user_id)
+    ).all()
+    verified_types = {d.document_type.strip().lower() for d in docs if d.status == DocumentStatus.VERIFIED}
+    has_aadhaar = any("aadhaar" in t for t in verified_types)
+    has_pan = any("pan" in t for t in verified_types)
+    if not (has_aadhaar and has_pan):
+        raise HTTPException(
+            status_code=400,
+            detail="Candidate's Aadhaar Card and PAN Card must be uploaded and VERIFIED by Admin before deployment."
+        )
 
     # Validate supervisor if assigned
     sup_name = "Supervisor – Prashant Group"
@@ -104,6 +114,7 @@ def deploy_candidate(
     candidate_user.role = UserRole.WORKER
     candidate_user.is_active = True
     db.commit()
+    record_admin_audit(db, admin, "DEPLOY_WORKER", target_type="Deployment", target_id=deployment.id, details=f"Worker {worker_id_str} deployed to {company} ({job_role})")
 
     # Generate Formal PDF Offer Letter in chosen language (Marathi or English)
     cp = app.candidate

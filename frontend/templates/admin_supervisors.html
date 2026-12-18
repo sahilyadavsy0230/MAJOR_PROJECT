@@ -405,8 +405,8 @@ async function openAttendanceLog(supId, supName) {
   tbody.innerHTML = res.records.map(r => {
     const statusClass = {
       'PRESENT': 'background:#EBF8F2; color:#16A34A;',
-      'ABSENT': 'background:#FDF1EE; color:#DC2626;',
-      'HALF_DAY': 'background:#FEF3C7; color:#D97706;',
+      'ABSENT': 'background:#EFF6FF; color:#DC2626;',
+      'HALF_DAY': 'background:#EFF6FF; color:#2563EB;',
       'LEAVE': 'background:#F3F4F6; color:#6B7280;'
     }[r.status] || '';
 
@@ -518,8 +518,7 @@ async function rejectSup(supId) {
 }
 
 async function downloadSupervisorTerminationPdf(supId) {
-  const token = localStorage.getItem('token');
-  window.open(`/api/v1/admin/supervisors/${supId}/termination-letter/pdf?token=${token || ''}`, '_blank');
+  openProtectedFile(`/api/v1/admin/supervisors/${supId}/termination-letter/pdf`, `Supervisor_Termination_${supId}.pdf`);
 }
 
 loadSupervisors();

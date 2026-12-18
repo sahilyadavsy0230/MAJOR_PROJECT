@@ -11,7 +11,7 @@ Comprehensive Admin Router:
 - Job CRUD
 """
 import os, uuid
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Form, Response, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, distinct
@@ -23,6 +23,7 @@ from backend.app.models.candidate import CandidateProfile
 from backend.app.models.job import Job
 from backend.app.models.application import JobApplication, ApplicationStatus
 from backend.app.models.document import Document, DocumentStatus
+from backend.app.services.audit_service import record_admin_audit
 from backend.app.models.interview import Interview, InterviewStatus
 from backend.app.models.supervisor import SupervisorProfile
 from backend.app.models.worker import WorkerProfile, Attendance, Payroll, Complaint
@@ -335,6 +336,7 @@ def get_application_detail(app_id: int, db: Session = Depends(get_db), admin=Dep
             "gender": cp.gender,
             "current_address": cp.current_address,
             "permanent_address": cp.permanent_address,
+            "subarea": getattr(cp, "subarea", None),
             "city": cp.city,
             "state": cp.state,
             "pin_code": cp.pin_code,
@@ -364,6 +366,7 @@ def verify_document(doc_id: int, action: str = Form(...),
         raise HTTPException(status_code=400, detail="action must be VERIFIED or REJECTED")
     doc.status = DocumentStatus[action]
     db.commit()
+    record_admin_audit(db, admin, f"DOCUMENT_{action}", target_type="Document", target_id=doc.id, details=f"Document '{doc.document_type}' marked {action}")
     return {"message": f"Document {action.lower()}"}
 
 
@@ -392,23 +395,152 @@ def update_application_status(
             raise HTTPException(status_code=400, detail="No vacancies remaining for this job")
         job.vacancies -= 1
 
+    # Restore vacancy and clear doc edit permission if a SELECTED application is REJECTED
+    if ns == ApplicationStatus.REJECTED and app.status == ApplicationStatus.SELECTED:
+        if app.job:
+            app.job.vacancies += 1
+        if app.candidate:
+            app.candidate.can_edit_documents = False
+            app.candidate.doc_correction_reason = None
+
     prev_status = app.status
     app.status = ns
     db.commit()
+    record_admin_audit(db, admin, "APPLICATION_STATUS_UPDATE", target_type="JobApplication", target_id=app.id, details=f"{prev_status} -> {ns}")
 
-    # Send rejection email with reason if status changed to REJECTED
+    # Send congratulation Email + SMS asking for Aadhaar & PAN upload if SELECTED
+    if ns == ApplicationStatus.SELECTED and prev_status != ApplicationStatus.SELECTED:
+        cp = app.candidate
+        cand_email = (cp.user.email or "").strip() if cp.user else ""
+        if cand_email:
+            _send_selection_kyc_request_email(
+                candidate_name=cp.full_name,
+                candidate_email=cand_email,
+                job_role=app.job.role,
+                company=app.job.company,
+            )
+        if cp.phone:
+            from backend.app.services.sms_service import dispatch_sms
+            sms_text = (
+                f"[PRASHANT GROUP] Congratulations {cp.full_name}! You are SELECTED for "
+                f"{app.job.role} at {app.job.company}. Please login to the Prashant Group website "
+                f"and upload your Aadhaar Card & PAN Card for Admin verification before deployment."
+            )
+            dispatch_sms(cp.phone, sms_text)
+
+    # Send rejection email + SMS with reason if status changed to REJECTED
     if ns == ApplicationStatus.REJECTED and prev_status != ApplicationStatus.REJECTED:
         cp = app.candidate
         reason = rejection_reason.strip() if rejection_reason else "Your application did not meet the current requirements. We encourage you to apply again in the future."
-        _send_rejection_email(
-            candidate_name=cp.full_name,
-            candidate_email=cp.user.email.strip(),
-            job_role=app.job.role,
-            company=app.job.company,
-            reason=reason,
-        )
+        if cp and cp.user and cp.user.email:
+            _send_rejection_email(
+                candidate_name=cp.full_name,
+                candidate_email=cp.user.email.strip(),
+                job_role=app.job.role,
+                company=app.job.company,
+                reason=reason,
+            )
+        if cp and cp.phone:
+            from backend.app.services.sms_service import dispatch_sms
+            dispatch_sms(
+                cp.phone,
+                f"[PRASHANT GROUP] Dear {cp.full_name}, your application for {app.job.role} at {app.job.company} was not selected. Reason: {reason}. You may apply for other roles on our portal."
+            )
 
     return {"message": f"Application updated to {new_status}"}
+
+
+@router.post("/applications/{app_id}/request-doc-edit")
+def request_document_correction(
+    app_id: int,
+    reason: str = Form(...),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """Admin requests candidate to re-upload/correct KYC documents with a manual reason via Email & SMS."""
+    app = db.query(JobApplication).filter(JobApplication.id == app_id).first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    cp = app.candidate
+    if not cp:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+
+    clean_reason = reason.strip()
+    if not clean_reason:
+        raise HTTPException(status_code=400, detail="Please enter a reason for document correction.")
+
+    cp.can_edit_documents = True
+    cp.doc_correction_reason = clean_reason
+    db.commit()
+    record_admin_audit(db, admin, "REQUEST_DOCUMENT_EDIT", target_type="JobApplication", target_id=app.id, details=f"Reason: {clean_reason}")
+
+    cand_email = (cp.user.email or "").strip() if cp.user else ""
+    if cand_email:
+        try:
+            from backend.app.services.email_service import send_email_with_attachment
+            html = f"""
+            <div style="font-family: 'Manrope', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden;">
+              <div style="background: #2563EB; padding: 24px 32px;">
+                <h2 style="color: #fff; margin: 0; font-size: 20px;">Document Correction Required — Prashant Group</h2>
+              </div>
+              <div style="padding: 28px 32px; background: #fff;">
+                <p style="font-size: 15px; color: #1E293B;">Dear <strong>{cp.full_name}</strong>,</p>
+                <p style="font-size: 14px; color: #475569; line-height: 1.6;">
+                  Our HR Admin reviewed your KYC documents for <strong>{app.job.role}</strong> at <strong>{app.job.company}</strong> and needs you to upload corrected documents.
+                </p>
+                <div style="background: #EFF6FF; border-left: 4px solid #2563EB; padding: 14px 18px; border-radius: 8px; margin: 18px 0;">
+                  <strong style="color: #1D4ED8;">Admin Reason:</strong><br/>
+                  <span style="color: #1E293B;">{clean_reason}</span>
+                </div>
+                <p style="font-size: 14px; color: #475569;">
+                  Document editing permission has been enabled on your Candidate Dashboard. Please log in and upload the correct documents.
+                </p>
+              </div>
+            </div>
+            """
+            send_email_with_attachment(cand_email, f"Action Required: Please Re-upload Correct KYC Documents | Prashant Group", html)
+        except Exception as e:
+            logger.error(f"Failed to send doc edit email: {e}")
+
+    if cp.phone:
+        from backend.app.services.sms_service import dispatch_sms
+        dispatch_sms(
+            cp.phone,
+            f"[PRASHANT GROUP] Dear {cp.full_name}, please upload correct KYC documents for {app.job.role} ({app.job.company}). Reason: {clean_reason}. Document edit is now enabled on your dashboard."
+        )
+
+    return {"message": "Document correction request sent via Email & SMS, and candidate document editing enabled."}
+
+
+def _send_selection_kyc_request_email(candidate_name: str, candidate_email: str, job_role: str, company: str):
+    """Send congratulation email requesting Aadhaar & PAN card upload on the website."""
+    from backend.app.services.email_service import send_email_with_attachment
+    subject = f"Congratulations! Selected for {job_role} at {company} – Submit KYC | Prashant Group"
+    html_body = f"""
+    <!DOCTYPE html>
+    <html><head><meta charset="utf-8"></head>
+    <body style="font-family:'Segoe UI',Arial,sans-serif;background:#F8FAFC;margin:0;padding:24px;color:#1E293B;">
+      <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;">
+        <div style="background:#1D4ED8;padding:28px 36px;color:#fff;">
+          <p style="margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">Selection Notification</p>
+          <h2 style="margin:6px 0 0;font-size:22px;">Congratulations, {candidate_name}!</h2>
+        </div>
+        <div style="padding:32px 36px;">
+          <p style="font-size:14px;line-height:1.7;">
+            We are pleased to inform you that you have been <strong>SELECTED</strong> for the role of
+            <strong>{job_role}</strong> at <strong>{company}</strong>.
+          </p>
+          <div style="background:#EFF6FF;border-left:4px solid #1D4ED8;padding:16px 20px;border-radius:6px;margin:20px 0;font-size:14px;">
+            <strong>Next Step Required Before Deployment:</strong><br/>
+            Please log in to your Candidate Portal on the Prashant Group website and submit your
+            <strong>Aadhaar Card</strong> and <strong>PAN Card</strong> so our HR Admin can verify them and complete your deployment.
+          </div>
+          <p style="font-size:13px;color:#64748B;">Regards,<br><strong>HR Department — Prashant Group</strong></p>
+        </div>
+      </div>
+    </body></html>
+    """
+    send_email_with_attachment(to_email=candidate_email, subject=subject, html_body=html_body)
 
 
 def _send_rejection_email(candidate_name: str, candidate_email: str, job_role: str, company: str, reason: str):
@@ -1213,6 +1345,150 @@ def terminate_worker(
     }
 
 
+@router.post("/workers/{worker_id}/shift-job")
+def shift_worker_job(
+    worker_id: int,
+    company: str = Form(...),
+    job_role: str = Form(...),
+    shift: str = Form("Day"),
+    area: str = Form(""),
+    supervisor_id: Optional[int] = Form(None),
+    joining_date: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """Directly shift an active worker to another company/job without recruitment and notify via Email & SMS."""
+    worker = db.query(WorkerProfile).filter(WorkerProfile.id == worker_id).first()
+    if not worker or not worker.deployment:
+        raise HTTPException(status_code=404, detail="Worker or deployment record not found")
+
+    dep = worker.deployment
+    old_company = dep.company
+    old_role = dep.job_role
+
+    dep.company = company.strip()
+    dep.job_role = job_role.strip()
+    dep.shift = shift.strip()
+    if area.strip():
+        dep.area = area.strip()
+    if supervisor_id:
+        dep.supervisor_id = supervisor_id
+    if joining_date and joining_date.strip():
+        try:
+            dep.joining_date = datetime.strptime(joining_date.strip(), "%Y-%m-%d").date()
+        except Exception:
+            pass
+    dep.is_active = True
+    dep.termination_reason = None
+    dep.terminated_at = None
+    if worker.user:
+        worker.user.role = UserRole.WORKER
+        worker.user.is_active = True
+    db.commit()
+
+    cp = dep.application.candidate if dep.application else None
+    w_name = cp.full_name if cp else "Worker"
+    w_email = (worker.user.email or "").strip() if worker.user else ""
+    w_phone = cp.phone if cp else ""
+
+    # Notify worker via Email
+    if w_email:
+        from backend.app.services.email_service import send_email_with_attachment
+        subj = f"Job Transfer / New Appointment: {dep.job_role} at {dep.company} | Prashant Group"
+        body = f"""
+        <html><body style="font-family:'Segoe UI',Arial,sans-serif;padding:24px;background:#F8FAFC;color:#1E293B;">
+          <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;">
+            <div style="background:#1D4ED8;padding:24px 32px;color:#fff;">
+              <h2 style="margin:0;">New Job Appointment / Transfer</h2>
+            </div>
+            <div style="padding:28px 32px;">
+              <p>Dear <strong>{w_name}</strong> ({dep.worker_id_str}),</p>
+              <p>You have been appointed to a new job assignment by Prashant Group HR:</p>
+              <ul>
+                <li><strong>Previous Assignment:</strong> {old_role} at {old_company}</li>
+                <li><strong>New Company:</strong> {dep.company}</li>
+                <li><strong>New Job Role:</strong> {dep.job_role}</li>
+                <li><strong>Shift:</strong> {dep.shift}</li>
+                <li><strong>Area / Site:</strong> {dep.area or 'Assigned Site'}</li>
+                <li><strong>Effective / Joining Date:</strong> {dep.joining_date}</li>
+              </ul>
+              <p style="font-size:13px;color:#64748B;">Regards,<br><strong>HR Department — Prashant Group</strong></p>
+            </div>
+          </div>
+        </body></html>
+        """
+        send_email_with_attachment(to_email=w_email, subject=subj, html_body=body)
+
+    # Notify worker via SMS
+    if w_phone:
+        from backend.app.services.sms_service import dispatch_sms
+        sms_msg = (
+            f"[PRASHANT GROUP] Dear {w_name} ({dep.worker_id_str}), you have been appointed for "
+            f"another job: '{dep.job_role}' at {dep.company} (Shift: {dep.shift}, Site: {dep.area or 'Assigned'}, "
+            f"Date: {dep.joining_date})."
+        )
+        dispatch_sms(w_phone, sms_msg)
+
+    return {
+        "message": f"Worker {w_name} ({dep.worker_id_str}) shifted to {dep.job_role} at {dep.company}. Email & SMS dispatched."
+    }
+
+
+@router.get("/workers/export")
+def export_workers_excel(
+    period: str = Query("overall"),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """Export worker details as native Excel (.xlsx) filtered by daily/weekly/monthly/overall."""
+    from fastapi.responses import Response
+    from backend.app.services.excel_service import build_xlsx_bytes
+
+    p = period.lower().strip()
+    today = date.today()
+    cutoff = None
+    if p == "daily":
+        cutoff = today
+    elif p == "weekly":
+        cutoff = today - timedelta(days=7)
+    elif p == "monthly":
+        cutoff = today - timedelta(days=30)
+
+    workers = db.query(WorkerProfile).order_by(WorkerProfile.id.desc()).all()
+    headers = [
+        "Worker ID", "Full Name", "Phone", "Email", "Company",
+        "Job Role", "Shift", "Area", "Joining Date", "Supervisor", "Status", "Termination Reason"
+    ]
+    rows = []
+    for w in workers:
+        dep = w.deployment
+        if cutoff and dep and dep.joining_date and dep.joining_date < cutoff:
+            continue
+        cp = dep.application.candidate if (dep and dep.application) else None
+        sup = db.query(SupervisorProfile).filter(SupervisorProfile.id == dep.supervisor_id).first() if (dep and dep.supervisor_id) else None
+        rows.append([
+            dep.worker_id_str if dep else f"PGW-{w.id}",
+            cp.full_name if cp else "—",
+            cp.phone if cp else "—",
+            w.user.email if w.user else "—",
+            dep.company if dep else "—",
+            dep.job_role if dep else "—",
+            dep.shift if dep else "—",
+            dep.area if dep else "—",
+            str(dep.joining_date) if (dep and dep.joining_date) else "—",
+            sup.name if sup else "—",
+            "Active" if (dep and dep.is_active) else "Terminated",
+            dep.termination_reason if (dep and dep.termination_reason) else "",
+        ])
+
+    xlsx_bytes = build_xlsx_bytes(f"Workers_{p.title()}", headers, rows)
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="Prashant_Group_Workers_{p}.xlsx"'},
+    )
+
+
 @router.post("/workers/{worker_id}/restore-as-candidate")
 def restore_worker_as_candidate(
     worker_id: int,
@@ -1701,6 +1977,50 @@ def get_admin_inquiries(
     }
 
 
+@router.get("/inquiries/export")
+def export_inquiries_excel(
+    period: str = Query("overall"),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """Export company/website inquiries as native Excel (.xlsx) filtered by daily/weekly/monthly/overall."""
+    from fastapi.responses import Response
+    from backend.app.models.inquiry import ContactInquiry
+    from backend.app.services.excel_service import build_xlsx_bytes
+
+    p = period.lower().strip()
+    now = datetime.now()
+    cutoff = None
+    if p == "daily":
+        cutoff = now - timedelta(days=1)
+    elif p == "weekly":
+        cutoff = now - timedelta(days=7)
+    elif p == "monthly":
+        cutoff = now - timedelta(days=30)
+
+    query = db.query(ContactInquiry)
+    if cutoff:
+        query = query.filter(ContactInquiry.created_at >= cutoff)
+    inquiries = query.order_by(ContactInquiry.created_at.desc()).all()
+
+    headers = ["ID", "Name / Company", "Phone", "Email", "Subject", "Message", "Status", "Admin Notes", "Received At"]
+    rows = [
+        [
+            inq.id, inq.name, inq.phone, inq.email, inq.subject,
+            inq.message, inq.status, inq.admin_notes or "",
+            inq.created_at.strftime("%Y-%m-%d %H:%M") if inq.created_at else "",
+        ]
+        for inq in inquiries
+    ]
+
+    xlsx_bytes = build_xlsx_bytes(f"Inquiries_{p.title()}", headers, rows)
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="Prashant_Group_Inquiries_{p}.xlsx"'},
+    )
+
+
 @router.patch("/inquiries/{inquiry_id}/status")
 def update_inquiry_status(
     inquiry_id: int,
@@ -1746,7 +2066,32 @@ def delete_inquiry(
         raise HTTPException(status_code=404, detail="Inquiry not found")
     db.delete(inq)
     db.commit()
+    record_admin_audit(db, admin, "DELETE_INQUIRY", target_type="ContactInquiry", target_id=inquiry_id, details="Inquiry deleted")
     return {"success": True, "message": "Inquiry deleted successfully"}
+
+
+@router.get("/audit-logs")
+def get_admin_audit_logs(
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin),
+):
+    """View append-only immutable admin audit trail."""
+    from backend.app.models.audit_log import AdminAuditLog
+    logs = db.query(AdminAuditLog).order_by(AdminAuditLog.id.desc()).limit(limit).all()
+    return [
+        {
+            "id": log.id,
+            "admin_email": log.admin_email,
+            "action": log.action,
+            "target_type": log.target_type,
+            "target_id": log.target_id,
+            "details": log.details,
+            "ip_address": log.ip_address,
+            "created_at": log.created_at.isoformat() if log.created_at else None,
+        }
+        for log in logs
+    ]
 
 
 

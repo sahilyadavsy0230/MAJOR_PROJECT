@@ -12,23 +12,11 @@ elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+")
     db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 is_sqlite = db_url.startswith("sqlite")
-is_vercel = bool(os.environ.get("VERCEL"))
-
-connect_args = {}
+engine_kwargs = {"pool_pre_ping": True}
 if is_sqlite:
-    connect_args = {"check_same_thread": False}
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
-    connect_args = {"connect_timeout": 5}
-    if ("supabase.co" in db_url or "supabase.com" in db_url) and "sslmode=" not in db_url:
-        connect_args["sslmode"] = "require"
-
-engine_kwargs = {
-    "pool_pre_ping": True,
-    "connect_args": connect_args,
-}
-# Serverless (Vercel) + Supabase Pooler should not hold persistent QueuePool connections
-if is_vercel and not is_sqlite:
-    engine_kwargs["poolclass"] = NullPool
+    engine_kwargs.update({"pool_size": 10, "max_overflow": 20, "pool_recycle": 1800})
 
 engine = create_engine(db_url, **engine_kwargs)
 

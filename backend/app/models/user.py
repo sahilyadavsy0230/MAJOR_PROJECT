@@ -18,6 +18,9 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     role = Column(Enum(UserRole), default=UserRole.CANDIDATE, nullable=False)
     is_active = Column(Boolean, default=True)
+    token_version = Column(Integer, default=1, nullable=False)
+    admin_otp_hash = Column(String, nullable=True)
+    admin_otp_expires_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     candidate_profile = relationship("CandidateProfile", back_populates="user", uselist=False)

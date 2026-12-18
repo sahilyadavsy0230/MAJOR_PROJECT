@@ -22,17 +22,17 @@ class Settings(BaseSettings):
     SMTP_PASS: str = ""         # Set in .env → Gmail App Password
     SMTP_FROM_NAME: str = "Prashant Group HR"
 
-    # SMS Gateway Configuration (TextBee Android Gateway - 100% Free via Android SIM card)
-    TEXTBEE_API_KEY: str = ""       # Set in .env → API Key from https://textbee.dev
-    TEXTBEE_DEVICE_ID: str = ""     # Optional: Device ID from textbee.dev
-    ANDROID_GATEWAY_URL: str = ""   # Optional: Local Android HTTP SMS app URL (e.g. http://192.168.1.x:8080)
+    # SMS Gateway Configuration (TextBee Android SIM Gateway)
+    TEXTBEE_API_KEY: str = ""
+    TEXTBEE_DEVICE_ID: str = ""
+    ANDROID_GATEWAY_URL: str = ""
 
     # Sentry Error Monitoring (production only)
     SENTRY_DSN: str = ""        # Set in .env.production → your Sentry DSN
 
-    # AI / LLM Configuration (college-ai branch)
-    GROQ_API_KEY: str = ""      # Set in .env → your Groq API key (https://console.groq.com)
-    GROQ_MODEL: str = "qwen/qwen3.8-27b"  # Groq model for Text-to-SQL and RAG chatbot
+    # Redis Rate Limiting & GPS Geofence (production hardening)
+    REDIS_URL: str = ""
+    MAX_ATTENDANCE_RADIUS_METERS: float = 1000.0
 
     # Company Details (used in emails & PDF letterhead)
     COMPANY_NAME: str = "Prashant Group"
