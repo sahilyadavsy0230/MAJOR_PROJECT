@@ -60,8 +60,6 @@ def verify_password_reset_token(token: str, return_payload: bool = False):
     except JWTError:
         return None
 
-from sqlalchemy import or_
-
 def get_current_user(
     request: Request,
     header_token: Optional[str] = Depends(oauth2_scheme),
@@ -77,32 +75,12 @@ def get_current_user(
         raise credentials_exception
     try:
         payload = jwt.decode(actual_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        sub: str = str(payload.get("sub", "")).strip()
-        user_id = payload.get("user_id")
-        if not sub and not user_id:
+        email: str = payload.get("sub")
+        if email is None:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
-
-    user = None
-    if user_id:
-        user = db.query(User).filter(User.id == user_id).first()
-    if not user and sub:
-        # Check if sub is user.id
-        if sub.isdigit() and len(sub) <= 8:
-            user = db.query(User).filter(User.id == int(sub)).first()
-        if not user:
-            # Check phone or email
-            clean_sub = sub.replace(" ", "").replace("-", "")
-            user = db.query(User).filter(
-                or_(
-                    User.email == sub,
-                    User.phone == clean_sub,
-                    User.phone == clean_sub.lstrip("+91"),
-                    User.phone == f"+91{clean_sub.lstrip('+91')}"
-                )
-            ).first()
-
+    user = db.query(User).filter(User.email == email).first()
     if user is None:
         raise credentials_exception
     if payload.get("tv") is None or payload.get("tv") != getattr(user, "token_version", 1):

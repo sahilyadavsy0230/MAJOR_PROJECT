@@ -1,6 +1,6 @@
 """Deployment router with full workflow + formal PDF offer letter generation and SMTP selection email."""
 import uuid, datetime
-from fastapi import APIRouter, Depends, HTTPException, Form, Query
+from fastapi import APIRouter, Depends, HTTPException, Form
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from backend.app.database.session import get_db
@@ -39,9 +39,6 @@ def deploy_candidate(
     area: str = Form(None),
     supervisor_id: int = Form(None),
     salary: str = Form(None),
-    letter_language: str = Form("mr"),
-    send_sms: bool = Form(True),
-    send_email: bool = Form(True),
     db: Session = Depends(get_db),
     admin=Depends(require_admin),
 ):
@@ -116,9 +113,8 @@ def deploy_candidate(
     db.commit()
     record_admin_audit(db, admin, "DEPLOY_WORKER", target_type="Deployment", target_id=deployment.id, details=f"Worker {worker_id_str} deployed to {company} ({job_role})")
 
-    # Generate Formal PDF Offer Letter in chosen language (Marathi or English)
+    # Generate Formal PDF Offer Letter on Company Letterhead
     cp = app.candidate
-    eff_salary = salary or app.job.salary or "₹15,000 / month"
     pdf_bytes = generate_offer_letter(
         candidate_name=cp.full_name,
         candidate_email=cp.user.email,
@@ -128,66 +124,36 @@ def deploy_candidate(
         company=company,
         joining_date=str(dt_joining),
         shift=shift,
-        salary=eff_salary,
+        salary=salary or app.job.salary or "₹15,000 / month",
         reporting_manager=sup_name,
-        language=letter_language,
     )
 
-    letter_download_url = f"/api/v1/deployment/applications/{app.id}/offer-letter/pdf?lang={letter_language}"
-
-    # Generate SMS message & dispatch payload
-    sms_msg = format_offer_sms(
+    # Send selection notification with PDF attached via SMTP
+    cand_email = cp.user.email.strip()
+    send_selection_email(
         candidate_name=cp.full_name,
+        candidate_email=cand_email,
         company=company,
         job_role=job_role,
         worker_id=worker_id_str,
         joining_date=str(dt_joining),
         shift=shift,
-        letter_url=f"https://prashantgroupindia.in{letter_download_url}",
-        language=letter_language,
+        pdf_bytes=pdf_bytes,
     )
-    sms_result = dispatch_sms(cp.phone, sms_msg) if send_sms else {}
-
-    # Send selection notification with PDF attached via SMTP if candidate has email and send_email enabled
-    cand_email = (cp.user.email or "").strip()
-    email_dispatched = False
-    if cand_email and send_email:
-        email_dispatched = send_selection_email(
-            candidate_name=cp.full_name,
-            candidate_email=cand_email,
-            company=company,
-            job_role=job_role,
-            worker_id=worker_id_str,
-            joining_date=str(dt_joining),
-            shift=shift,
-            pdf_bytes=pdf_bytes,
-        )
-
-    channel_note = f"SMS (+91 {cp.phone})"
-    if cand_email and email_dispatched:
-        channel_note += f" and Email ({cand_email})"
 
     return {
-        "message": f"Candidate deployed! Worker ID {worker_id_str} issued. Letter prepared for {channel_note}.",
-        "worker_id": worker_id_str,
-        "sms_url": sms_result.get("sms_url", ""),
-        "sms_message": sms_msg,
-        "sms_status": sms_result.get("status", "simulated"),
-        "sms_gateway_status": sms_result.get("gateway_status", "simulated"),
-        "sms_gateway_message": sms_result.get("gateway_message", ""),
-        "letter_url": letter_download_url,
-        "email_dispatched": email_dispatched,
+        "message": f"Candidate deployed! Worker ID {worker_id_str} and Offer Letter PDF emailed to {cp.full_name} ({cand_email})",
+        "worker_id": worker_id_str
     }
 
 
 @router.get("/applications/{app_id}/offer-letter/pdf")
 def download_offer_letter_pdf(
     app_id: int,
-    lang: str = Query("mr"),
     db: Session = Depends(get_db),
     admin=Depends(require_admin),
 ):
-    """Download official company offer letter PDF in English or Marathi."""
+    """Download official company offer letter PDF."""
     app = db.query(JobApplication).filter(JobApplication.id == app_id).first()
     if not app or not app.deployment:
         raise HTTPException(status_code=404, detail="Deployment record not found for this application")
@@ -207,10 +173,9 @@ def download_offer_letter_pdf(
         shift=dep.shift,
         salary=app.job.salary or "Competitive",
         reporting_manager=sup_name,
-        language=lang,
     )
 
-    filename = f"Offer_Letter_{dep.worker_id_str}_{lang.upper()}.pdf"
+    filename = f"Offer_Letter_{dep.worker_id_str}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException, status, Form, UploadFile,
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
-from sqlalchemy import or_
 from typing import Optional
 from pydantic import BaseModel
 from backend.app.database.session import get_db
@@ -84,10 +83,10 @@ def _save_upload(upload: UploadFile, subfolder: str, max_mb: int = 10, allowed_t
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register_candidate(
-    phone: str = Form(...),                      # MANDATORY: Primary login & SMS identifier
-    password: str = Form(...),                   # MANDATORY
-    full_name: str = Form(...),                  # MANDATORY
-    email: Optional[str] = Form(None),           # OPTIONAL: Candidates may not have email IDs
+    email: str = Form(...),
+    password: str = Form(...),
+    full_name: str = Form(...),
+    phone: str = Form(...),
     dob: str = Form(None),
     age: int = Form(None),
     gender: str = Form(None),
@@ -141,12 +140,7 @@ async def register_candidate(
         pan_data = _save_upload(pan_card, "documents/temp", allowed_types=doc_types)
 
     # ── Create User & Profile ─────────────────────────────────
-    user = User(
-        phone=clean_phone,
-        email=clean_email,
-        hashed_password=get_password_hash(password),
-        role=UserRole.CANDIDATE
-    )
+    user = User(email=email, hashed_password=get_password_hash(password), role=UserRole.CANDIDATE)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -269,44 +263,11 @@ async def register_candidate(
 
 @router.post("/login")
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    identifier = form_data.username.strip()
-    digits = "".join(ch for ch in identifier if ch.isdigit())
-    clean_phone = digits[-10:] if len(digits) >= 10 else None
-
-    conditions = [func.lower(User.email) == identifier.lower()]
-    if clean_phone:
-        conditions.extend([
-            User.phone == clean_phone,
-            User.phone == f"+91{clean_phone}",
-            User.phone == f"91{clean_phone}",
-            User.phone == f"0{clean_phone}",
-        ])
-
-    user = db.query(User).filter(or_(*conditions)).first()
-
-    # Fallback: if phone is stored in CandidateProfile or SupervisorProfile but User.phone was blank
-    if not user and clean_phone:
-        phone_variants = [clean_phone, f"+91{clean_phone}", f"91{clean_phone}", f"0{clean_phone}"]
-        cp = db.query(CandidateProfile).filter(CandidateProfile.phone.in_(phone_variants)).first()
-        if cp and cp.user:
-            user = cp.user
-        else:
-            sp = db.query(SupervisorProfile).filter(SupervisorProfile.phone.in_(phone_variants)).first()
-            if sp and sp.user:
-                user = sp.user
-        if user and not user.phone:
-            try:
-                user.phone = clean_phone
-                db.commit()
-            except Exception:
-                db.rollback()
-
+    user = db.query(User).filter(User.email == form_data.username.strip()).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect mobile number/email or password",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Incorrect email or password",
+                            headers={"WWW-Authenticate": "Bearer"})
 
     # Check if user is active
     if not user.is_active:
@@ -426,7 +387,6 @@ def logout_user(
 def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     data = {
         "id": current_user.id,
-        "phone": current_user.phone,
         "email": current_user.email,
         "role": current_user.role,
     }
@@ -472,14 +432,13 @@ def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_curre
         ]
     elif current_user.worker_profile:
         wp = current_user.worker_profile
-        cp = current_user.candidate_profile
         data["profile"] = {
             "id": wp.id,
-            "name": cp.full_name if cp else "Worker",
-            "phone": current_user.phone or (cp.phone if cp else ""),
-            "current_address": cp.current_address if cp else "",
-            "permanent_address": cp.permanent_address if cp else "",
-            "profile_photo": normalize_web_path(cp.profile_photo) if cp else None,
+            "name": wp.name,
+            "phone": wp.phone,
+            "current_address": wp.current_address,
+            "permanent_address": wp.permanent_address,
+            "profile_photo": normalize_web_path(wp.candidate.profile_photo) if wp.candidate else None,
         }
     elif current_user.supervisor_profile:
         sp = current_user.supervisor_profile

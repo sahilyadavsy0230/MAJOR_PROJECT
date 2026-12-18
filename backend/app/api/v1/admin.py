@@ -30,12 +30,6 @@ from backend.app.models.worker import WorkerProfile, Attendance, Payroll, Compla
 from backend.app.security.auth import get_current_active_user, get_password_hash
 from backend.app.services.email_service import send_interview_email, send_termination_email
 from backend.app.services.pdf_service import generate_interview_letter, generate_termination_letter
-from backend.app.services.sms_service import (
-    format_interview_sms,
-    format_offer_sms,
-    dispatch_sms,
-    build_sms_url
-)
 from backend.app.config import settings
 
 
@@ -262,7 +256,7 @@ def get_job_applications(job_id: int, db: Session = Depends(get_db), admin=Depen
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    apps = db.query(JobApplication).filter(JobApplication.job_id == job_id).order_by(JobApplication.id.desc()).all()
+    apps = db.query(JobApplication).filter(JobApplication.job_id == job_id).all()
     result = []
     for app in apps:
         cp = app.candidate
@@ -595,9 +589,6 @@ def schedule_interview(
     interview_date: str = Form(...),
     interview_time: str = Form(...),
     venue: str = Form(None),
-    letter_language: str = Form("mr"),
-    send_sms: bool = Form(True),
-    send_email: bool = Form(True),
     db: Session = Depends(get_db),
     admin=Depends(require_admin)
 ):
@@ -636,7 +627,7 @@ def schedule_interview(
     app.status = ApplicationStatus.INTERVIEW
     db.commit()
 
-    # Generate formal PDF Call Letter on Letterhead in selected language (Marathi or English)
+    # Generate formal PDF Call Letter on Letterhead
     cp = app.candidate
     pdf_bytes = generate_interview_letter(
         candidate_name=cp.full_name,
@@ -648,64 +639,30 @@ def schedule_interview(
         interview_time=str(tm),
         interview_venue=interview_venue,
         hr_name=hr_name.strip(),
-        language=letter_language,
     )
 
-    letter_download_url = f"/api/v1/admin/applications/{app.id}/interview-letter/pdf?lang={letter_language}"
-
-    # Format and dispatch official SMS notification
-    sms_msg = format_interview_sms(
+    # Send official invitation email with PDF attachment
+    cand_email = cp.user.email.strip()
+    send_interview_email(
         candidate_name=cp.full_name,
+        candidate_email=cand_email,
+        hr_name=hr_name.strip(),
+        client_name=client_name.strip(),
         job_role=app.job.role,
-        company=client_name.strip(),
         interview_date=str(dt),
         interview_time=str(tm),
-        interview_venue=interview_venue,
-        hr_name=hr_name.strip(),
-        letter_url=f"https://prashantgroupindia.in{letter_download_url}",
-        language=letter_language,
+        pdf_bytes=pdf_bytes,
     )
-    sms_result = dispatch_sms(cp.phone, sms_msg) if send_sms else {}
-
-    # Send official invitation email with PDF attachment if candidate has email
-    cand_email = (cp.user.email or "").strip()
-    email_dispatched = False
-    if cand_email and send_email:
-        email_dispatched = send_interview_email(
-            candidate_name=cp.full_name,
-            candidate_email=cand_email,
-            hr_name=hr_name.strip(),
-            client_name=client_name.strip(),
-            job_role=app.job.role,
-            interview_date=str(dt),
-            interview_time=str(tm),
-            pdf_bytes=pdf_bytes,
-        )
-
-    channel_note = f"SMS (+91 {cp.phone})"
-    if cand_email and email_dispatched:
-        channel_note += f" and Email ({cand_email})"
-
-    return {
-        "message": f"Interview scheduled! Call Letter generated in {letter_language.upper()} for {channel_note}.",
-        "sms_url": sms_result.get("sms_url", ""),
-        "sms_message": sms_msg,
-        "sms_status": sms_result.get("status", "simulated"),
-        "sms_gateway_status": sms_result.get("gateway_status", "simulated"),
-        "sms_gateway_message": sms_result.get("gateway_message", ""),
-        "letter_url": letter_download_url,
-        "email_dispatched": email_dispatched,
-    }
+    return {"message": f"Interview scheduled! Call Letter PDF emailed to {cp.full_name} ({cand_email})"}
 
 
 @router.get("/applications/{app_id}/interview-letter/pdf")
 def download_interview_letter_pdf(
     app_id: int,
-    lang: str = Query("mr"),
     db: Session = Depends(get_db),
     admin=Depends(require_admin),
 ):
-    """Download official company interview call letter PDF in English or Marathi."""
+    """Download official company interview call letter PDF."""
     app = db.query(JobApplication).filter(JobApplication.id == app_id).first()
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -728,80 +685,14 @@ def download_interview_letter_pdf(
         interview_time=tm_str,
         interview_venue=venue,
         hr_name=hr_name,
-        language=lang,
     )
 
-    filename = f"Interview_Call_Letter_{cp.full_name.replace(' ', '_')}_{lang.upper()}.pdf"
+    filename = f"Interview_Call_Letter_{cp.full_name.replace(' ', '_')}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f"inline; filename={filename}"}
     )
-
-
-@router.get("/applications/{app_id}/sms-link")
-def get_application_sms_link(
-    app_id: int,
-    type: str = Query("interview"),
-    lang: str = Query("mr"),
-    db: Session = Depends(get_db),
-    admin=Depends(require_admin)
-):
-    """Generate official SMS text format message and sms: URI for mobile/system dispatch."""
-    app = db.query(JobApplication).filter(JobApplication.id == app_id).first()
-    if not app:
-        raise HTTPException(status_code=404, detail="Application not found")
-    cp = app.candidate
-    phone = cp.phone or (cp.user.phone if cp.user else "")
-
-    if type == "interview" and app.interview:
-        iv = app.interview
-        letter_url = f"https://prashantgroupindia.in/api/v1/admin/applications/{app.id}/interview-letter/pdf?lang={lang}"
-        sms_msg = format_interview_sms(
-            candidate_name=cp.full_name,
-            job_role=app.job.role,
-            company=iv.client_name,
-            interview_date=str(iv.interview_date),
-            interview_time=str(iv.interview_time),
-            interview_venue=f"{iv.client_name} Office or Prashant Group Regional Hub",
-            hr_name=iv.hr_name,
-            letter_url=letter_url,
-            language=lang,
-        )
-        dispatch = dispatch_sms(phone, sms_msg)
-        return {
-            "phone": phone,
-            "message": sms_msg,
-            "sms_url": dispatch.get("sms_url", ""),
-            "letter_url": letter_url
-        }
-    elif type == "offer" and app.deployment:
-        dep = app.deployment
-        letter_url = f"https://prashantgroupindia.in/api/v1/deployment/applications/{app.id}/offer-letter/pdf?lang={lang}"
-        sms_msg = format_offer_sms(
-            candidate_name=cp.full_name,
-            company=dep.company,
-            job_role=dep.job_role,
-            worker_id=dep.worker_id_str,
-            joining_date=str(dep.joining_date),
-            shift=dep.shift,
-            letter_url=letter_url,
-            language=lang,
-        )
-        dispatch = dispatch_sms(phone, sms_msg)
-        return {
-            "phone": phone,
-            "message": sms_msg,
-            "sms_url": dispatch.get("sms_url", ""),
-            "letter_url": letter_url
-        }
-    else:
-        return {
-            "phone": phone,
-            "message": f"Application status: {app.status}",
-            "sms_url": "",
-            "letter_url": ""
-        }
 
 
 
